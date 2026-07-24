@@ -3,6 +3,7 @@
 # Author     : Grant Pearson, Eureka Technology Limited
 
 import os
+import sys
 import configparser
 import zipfile
 from configparser import ConfigParser
@@ -76,6 +77,17 @@ STYLESHEET = \
 
 
 # attempt to import Python database modules
+try:
+    from sqlalchemy.orm import Session
+    from sqlalchemy import (
+        exc, create_engine, select,
+        MetaData, Table, Column,
+        String,
+        DateTime, Date, Time,
+        Integer, Double, Float)
+    HAS_ALCHEMY = True
+except ImportError:
+    HAS_ALCHEMY = False
 try:
     import mariadb
     mysql_connect = mariadb.connect
@@ -223,6 +235,14 @@ class SourceConfig():
         self.setKey("path", None)
     # /clearAll
 # /SourceConfig
+
+
+class BaseTable:
+    """Base class to define query table class
+    """
+
+    def base_function(self):
+        pass
 
 
 class RelationItems(QListWidgetItem):
@@ -863,22 +883,13 @@ class Utilities():
         :param fieldType: Key field type name (integer and string supported).
         :type fieldType: str
 
-        :returns: Comma delimited list of key values.
+        :returns: list of key values.
         :rtype: str
         """
-        queryKeys = None
+        queryKeys = []
         for feature in selection:
             id = feature[keyName]
-            if fieldType == 'string':
-                if not queryKeys:
-                    queryKeys = f'"{id}"'
-                elif Utilities.isDistinctKey(queryKeys, f'"{id}"', ','):
-                    queryKeys = f'{queryKeys},"{id}"'
-            else:
-                if not queryKeys:
-                    queryKeys = f'{id}'
-                elif Utilities.isDistinctKey(queryKeys, f'{id}', ','):
-                    queryKeys = f'{queryKeys},{id}'
+            queryKeys.append(id)
         return queryKeys
     # /queryKeysList
 
@@ -1001,6 +1012,299 @@ class Utilities():
             newValue = value
         return newValue
     # /convertFieldType
+
+    def readDatabaseByKeys(parent, sourceConfig, fields,
+                           querySchema, queryTable, queryKeyField, queryKeys,
+                           mineData):
+        """Read data from database server.
+        Selects rows where the key field matches any of the given key values.
+        Builds secure query to execute on  database.
+        :param parent: Parent application window or dialog.
+        :type parent: QtWidget
+
+        :param sourceConfig: Database connection components.
+        :type sourceConfig: SourceConfig
+
+        :param fields: List of attribute fields for layer.
+        :type fields: QgsFields
+
+        :param querySchema: Schema name for SQL query statement.
+        :type sql: str
+
+        :param queryTable: Table name for SQL query statement.
+        :type sql: str
+
+        :param queryKeyField: Key field names for SQL query statement.
+        :type sql: str
+
+        :param queryKeys: Key field values for SQL query statement.
+        :type sql: str[]
+
+        :param mineData: Vector layer data provider.
+        :type mineData: QgsVectorDataProvider
+
+        :returns: Vector layer data provider.
+        :rtype: QgsVectorDataProvider
+        """
+        if mineData:
+            mineData.truncate()
+        if queryTable is None or \
+           queryKeyField is None or queryKeys is None:
+            return mineData
+        if not HAS_ALCHEMY:
+            msg = MessageBoxes.translate(
+                "Python module 'sqlalchemy' not found.\n"
+                f"Install python-sqlalchemy for Python v.{sys.version}\n"
+                "from your operating system distribution.")
+            QApplication.restoreOverrideCursor()
+            MessageBoxes.messageBox(
+                parent,
+                MessageBoxes.WARNING,
+                APP_NAME,
+                f'{msg}')
+            return mineData
+        storageType = sourceConfig.get("databasetype")
+        isMysql = storageType.lower() == "mysql" \
+            or storageType.lower() == "mariadb"
+        isMssql = storageType.lower() == "mssql"
+        isSqlite = storageType.lower() == "sqlite" \
+            or storageType.lower() == "gpkg"
+        isOracle = storageType.lower() == "oracle"
+        isPostgres = storageType.lower() == "postgres" \
+            or storageType.lower() == "redshift"
+        isODBC = storageType.lower() == "odbc"
+        if isMysql:
+            if HAS_MARIADB:
+                db_url = \
+                    f"mariadb+mariadbconnector:" \
+                    f"//{sourceConfig.get("username")}" \
+                    f":{sourceConfig.get("password")}" \
+                    f"@{sourceConfig.get("hostname")}" \
+                    f':{int(sourceConfig.get("port"))}' \
+                    f"/{sourceConfig.get("databasename")}"
+            elif HAS_MYSQL:
+                db_url = \
+                    f"mysql+mysqlconnector:" \
+                    f"//{sourceConfig.get("username")}" \
+                    f":{sourceConfig.get("password")}" \
+                    f"@{sourceConfig.get("hostname")}" \
+                    f':{int(sourceConfig.get("port"))}' \
+                    f"/{sourceConfig.get("databasename")}"
+            elif HAS_PYMYSQL:
+                db_url = \
+                    f"mysql+pymysql:" \
+                    f"//{sourceConfig.get("username")}" \
+                    f":{sourceConfig.get("password")}" \
+                    f"@{sourceConfig.get("hostname")}" \
+                    f':{int(sourceConfig.get("port"))}' \
+                    f"/{sourceConfig.get("databasename")}"
+            else:
+                MessageBoxes.messageBox(
+                    parent,
+                    MessageBoxes.WARNING,
+                    APP_NAME,
+                    MessageBoxes.translate(
+                        "No Python module for MySQL/MariaDB Connector found.\n"
+                        "Install Python MySQL/MariaDB connector module."))
+                return mineData
+        elif isSqlite:
+            if HAS_SQLITE:
+                db_url = \
+                    f"sqlite+pysqlite:" \
+                    f"///{sourceConfig.get("path")}"
+            else:
+                MessageBoxes.messageBox(
+                    parent,
+                    MessageBoxes.WARNING,
+                    APP_NAME,
+                    MessageBoxes.translate(
+                        "No Python module for SQLite found.\n"
+                        "Install Python sqlite3 module."))
+                return mineData
+        elif isMssql:
+            if HAS_MSSQL:
+                db_url = \
+                    f"mssql+pymssql:" \
+                    f"//{sourceConfig.get("username")}" \
+                    f":{sourceConfig.get("password")}" \
+                    f"@{sourceConfig.get("hostname")}" \
+                    f':{int(sourceConfig.get("port"))}' \
+                    f"/{sourceConfig.get("databasename")}"
+            else:
+                MessageBoxes.messageBox(
+                    parent,
+                    MessageBoxes.WARNING,
+                    APP_NAME,
+                    MessageBoxes.translate(
+                        "No Python module for Microsoft SQL Server Connector "
+                        "found.\n"
+                        "Install Python pymssql module."))
+                return mineData
+        elif isOracle:
+            if HAS_ORACLE:
+                db_url = \
+                    f"oracle+cx_oracle:" \
+                    f"//{sourceConfig.get("username")}" \
+                    f":{sourceConfig.get("password")}" \
+                    f"@{sourceConfig.get("hostname")}" \
+                    f':{int(sourceConfig.get("port"))}' \
+                    f"/{sourceConfig.get("databasename")}"
+            else:
+                MessageBoxes.messageBox(
+                    parent,
+                    MessageBoxes.WARNING,
+                    APP_NAME,
+                    MessageBoxes.translate(
+                        "No Python module for Oracle Connector found.\n"
+                        "Install Python cx_Oracle module."))
+                return mineData
+        elif isPostgres:
+            if HAS_PG2 or HAS_PG3:
+                db_url = \
+                    f"postgresql+psycopg:" \
+                    f"//{sourceConfig.get("username")}" \
+                    f":{sourceConfig.get("password")}" \
+                    f"@{sourceConfig.get("hostname")}" \
+                    f"/{sourceConfig.get("databasename")}"
+            else:
+                msg = MessageBoxes.translate(
+                    "No Python module for Postgres Connector found.\n"
+                    "Install Python psycopg2 or psycopg3 module.")
+                MessageBoxes.messageBox(
+                    parent,
+                    MessageBoxes.WARNING,
+                    APP_NAME,
+                    msg)
+                return mineData
+        elif isODBC:
+            if HAS_ODBC:
+                db_url = \
+                    f"mssql+pyodbc:" \
+                    f"//{sourceConfig.get("username")}" \
+                    f":{sourceConfig.get("password")}" \
+                    f"@{sourceConfig.get("hostname")}" \
+                    f':{int(sourceConfig.get("port"))}' \
+                    f"/{sourceConfig.get("databasename")}"
+            else:
+                MessageBoxes.messageBox(
+                    parent,
+                    MessageBoxes.WARNING,
+                    APP_NAME,
+                    MessageBoxes.translate(
+                        "No Python module for ODBC Connector found.\n"
+                        "Install Python pyodbc module."))
+                return mineData
+        else:
+            msg = MessageBoxes.translate("Database source type unsupported:")
+            MessageBoxes.messageBox(
+                parent,
+                MessageBoxes.INFORMATION,
+                APP_NAME,
+                f'{msg} {storageType}')
+            return mineData
+        engine = create_engine(db_url)
+        session = Session(engine)
+        metadata = MetaData()
+
+        print("\n\n=========================================\n")
+        (columns, classColumns) = Utilities.queryColumns(fields)
+        print(f'columns={columns}')
+        print(f'classColumns={classColumns}')
+        TableClass = type("TableClass", (Table,), classColumns)
+
+        alchemyTable = TableClass(queryTable, metadata, schema=querySchema)
+        for column in columns:
+            print(f'column={column}')
+            alchemyTable.append_column(column)
+        print(f'alchemyTable={alchemyTable}')
+        for column in alchemyTable.columns:
+            print(f'column={column}')
+        print(f'queryKeyField={queryKeyField}')
+        keyColumn = alchemyTable.columns.get(queryKeyField)
+        print(f'keyColumn={keyColumn}')
+        # keys = queryKeys.split(",")
+        print(f'queryKeys={queryKeys}')
+        stmt = select(alchemyTable).where(keyColumn.in_(queryKeys))
+        print(stmt)
+        queryData = session.execute(stmt)
+        for row in queryData:
+            print(f'row={row}')
+            mineFeature = QgsFeature(fields)
+            i = 0
+            for f in row:
+                field = fields.field(i)
+                fieldType = field.typeName().lower()
+                if fieldType == "datetime" or fieldType == "date" \
+                   or fieldType == "time":
+                    if f is None:
+                        d = None
+                    else:
+                        d = f.isoformat()
+                else:
+                    d = f
+                """
+                elif fieldType == "date":
+                    if f is None:
+                        d = None
+                    else:
+                        d = f.isoformat()
+                elif fieldType == "time":
+                    if f is None:
+                        d = None
+                    else:
+                        d = f.isoformat()
+                """
+                # print(f'> {d} {type(d)} => {field.name()} {field.typeName()}')
+                mineFeature.setAttribute(i, d)
+                i += 1
+            mineData.addFeatures([mineFeature])
+
+        return mineData
+    # /readDatabaseByKeys
+
+    def queryColumns(fields):
+        """Get list of table fields for SQL SELECT statement
+        :param fields: List of attribute fields for layer.
+        :type fields: QgsFields
+
+        :returns: list and dictionary of field definitions.
+        :rtype: (str[], str{})
+        """
+        columns = []
+        dict = {}
+        for field in fields:
+            name = field.name()
+            indx = fields.indexOf(name)
+            if fields.fieldOrigin(indx) == fields.OriginProvider:
+                print(f'Field: {field}\t{field.typeName()}')
+                fieldType = field.typeName().lower()
+                if fieldType == 'datetime' or fieldType == 'timestamp':
+                    columns.append(Column(name, DateTime()))
+                    dict[name] = DateTime()
+                elif fieldType == 'date':
+                    columns.append(Column(name, Date()))
+                    dict[name] = Date()
+                elif fieldType == 'time':
+                    columns.append(Column(name, Time()))
+                    dict[name] = Time()
+                elif fieldType.startswith('real'):
+                    columns.append(Column(name, Integer()))
+                    dict[name] = Integer()
+                elif fieldType.startswith('integer'):
+                    columns.append(Column(name, Integer()))
+                    dict[name] = Integer()
+                elif fieldType.startswith('double'):
+                    columns.append(Column(name, Double()))
+                    dict[name] = Double()
+                elif fieldType.startswith('float'):
+                    columns.append(Column(name, Float()))
+                    dict[name] = Float()
+                else:
+                    columns.append(Column(name, String()))
+                    dict[name] = String()
+                    # field.length()
+        return (columns, dict)
+    # /queryColumns
 
     def readDatabase(parent, sourceConfig, fields, sql, data):
         """Read data from database server.

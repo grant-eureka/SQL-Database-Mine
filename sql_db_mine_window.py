@@ -3,7 +3,7 @@
 # Author     : Grant Pearson, Eureka Technology Limited
 """
 /***************************************************************************
- DBMineWindow
+ SQLDBMineWindow
                                  A QGIS plugin
  An attribute table with relation options
  ***************************************************************************/
@@ -395,10 +395,18 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
                 keyField.typeName().lower())
 
             # get attribute fields
-            queryFields = Utilities.queryFieldList(fields)
+            # queryFields = Utilities.queryFieldList(fields)
+            querySchema = sourceConfig.get("databasename")
             queryTable = sourceConfig.get("tablename")
             queryKeyField = relation.refField
 
+            mineData = Utilities.readDatabaseByKeys(
+                self,
+                sourceConfig,
+                fields,
+                querySchema, queryTable, queryKeyField, queryKeys,
+                mineData)
+            """
             sql = f'SELECT {queryFields}\nFROM {queryTable}' \
                 f'\nWHERE {queryKeyField} IN ({queryKeys});'
             # print(sql)
@@ -406,8 +414,9 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
                 self,
                 sourceConfig,
                 fields,
-                sql,
+                queryFields, queryTable, queryKeyField, queryKeys,
                 mineData)
+            """
             QApplication.restoreOverrideCursor()
         elif isFileSource or isEsriShapefile:
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
