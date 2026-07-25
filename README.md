@@ -7,7 +7,8 @@
     <br/>
     Designed as a plugin for QGIS version 3.40+ and is QGIS4 ready but yet to be tested.  Works with QGIS 3.44 and Qt6.<br/>
     Python 3.11+<br/>
-    Required Python modules should already be installed for QGIS to be working database layers.<br/>
+    Requires Python module "sqlalchemy".  This should be installed from your operating system distribution.<br/>
+    All other required Python modules should already be installed for QGIS to be working database layers.<br/>
     Supports Qt5 & Qt6<br/>
     <br/>
     Mine data from selected features within a QGIS vector layer.<br/>
@@ -24,6 +25,8 @@
     <br/>
     The inbuilt QGIS features to view table data loads and scans the layers full data, which is unusable for large datasets.<br/>
     SQL Database Mine performs the query on the database server and only deals with the resulting dataset.<br/>
+    <br/>
+    The database username, as defined in the vector layer's data source, may require the "SHOW VIEW" privilege to be granted on the GIS database schema.<br/>
     <br/>
     SQL Database Mine has mostly been tested against a MariaDB database.<br/>
     Minimal testing has been performed using ODBC, SqlLite and Postgres.<br/>

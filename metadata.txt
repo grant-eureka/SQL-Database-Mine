@@ -17,6 +17,7 @@ about=Mine data from selected features within a QGIS vector layer.
   A query form is also included to enable SQL database searches and view the resulting features on the QGIS map.
   The inbuilt QGIS features to view table data loads and scans the layers full data, which is unusable for large datasets.
   SQL Database Mine performs the query on the database server and only deals with the resulting dataset.
+  Requires Python module "sqlalchemy".  This should be installed from your operating system distribution.
 
 author=Grant Pearson, Eureka Technology Limited
 email=grant.eureka@xtra.co.nz
@@ -25,6 +26,8 @@ tracker=https://github.com/grant-eureka/SQL-Database-Mine
 repository=https://plugins.qgis.org/
 
 changelog=
+  1.06.03
+    Convert queries to use sqlalchemy and avoid SQL injection
   1.06.02
     Release to QGIS plugin repository.
 
