@@ -27,6 +27,7 @@ repository=https://plugins.qgis.org/
 
 changelog=
   1.06.03
+    Convert queries to use sqlalchemy and avoid SQL injection
   1.06.02
     Release to QGIS plugin repository.
 

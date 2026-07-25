@@ -290,8 +290,20 @@ class SQLDBMineDialog(QDialog):
     # Action to display a query form for the active layer
     def executeQuery(self):
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        conditions = None
-        operators = ['=', '<', '>', '!', 'between', 'in', 'is', 'not']
+        uriComponents = QgsProviderRegistry.instance().decodeUri(
+            self.activeMapLayer.dataProvider().name(),
+            self.activeMapLayer.source())
+        sourceConfig = Utilities.extractSourceURI(
+            self.activeMapLayer.storageType(),
+            uriComponents)
+        # get query build information
+        querySchema = sourceConfig.get("databasename")
+        queryTable = sourceConfig.get("tablename")
+        # queryKeyField = relation.refField
+        # queryKeys = Utilities.queryKeysList(selection, relation.primaryField)
+
+        conditions = []
+        operators = ['=', '<', '>', '!', 'BETWEEN', 'IN', 'IS', 'NOT', 'LIKE', 'ILIKE', 'STARTSWITH', 'ENDSWITH', 'CONTAINS']
         # get field names and conditions
         for textField in self.textFields:
             text = textField.text()
@@ -301,70 +313,53 @@ class SQLDBMineDialog(QDialog):
                 for f in self.fields:
                     if f.name() == fieldName:
                         field = f
+                fieldType = field.typeName().lower()
                 if field:
-                    if text.lower().strip() == "null":
-                        c = f"{textField.objectName()} IS NULL"
-                    elif text.lower().strip() == "not null":
-                        c = f"{textField.objectName()} IS NOT NULL"
+                    if text.upper().strip() == "NULL":
+                        conditions.append(f"{fieldName} IS NULL")
+                    elif text.upper().strip() == "NONE":
+                        conditions.append(f"{fieldName} IS NULL")
+                    elif text.upper().strip() == "NOT NULL":
+                        conditions.append(f"{fieldName} ISNOT NULL")
+                    elif text.upper().strip() == "NOT NONE":
+                        conditions.append(f"{fieldName} ISNOT NULL")
+                    elif text.upper().strip() == "NOT IN":
+                        conditions.append(f"{fieldName} NOTIN")
                     else:
-                        first = text.split()[0].lower()
-                        if text[0] in operators or first in operators:
-                            c = f"{textField.objectName()} {text}"
+                        first = text.split()[0].upper()
+                        if first in operators:
+                            conditions.append(f"{fieldName} {text}")
                         else:
-                            fieldType = field.typeName().lower()
-                            match fieldType:
-                                case "string":
-                                    t = text.replace("'", "''")
-                                    c = f"{textField.objectName()}='{t}'"
-                                case "date":
-                                    if text[0].isnumeric():
-                                        c = f"{textField.objectName()}='{text}'"
+                            if text[0] in operators:
+                                # Make sure there is a space around operators
+                                op = ""
+                                val = ""
+                                doVal = False
+                                for c in text:
+                                    if doVal:
+                                        val += c
+                                    elif c not in "=<>!":
+                                        doVal = True
+                                        if c not in " ":
+                                            val += " "
+                                        val += c
                                     else:
-                                        c = f"{textField.objectName()} {text}"
-                                case "datetime":
-                                    if text[0].isnumeric():
-                                        c = f"{textField.objectName()}='{text}'"
-                                    else:
-                                        c = f"{textField.objectName()} {text}"
-                                case "time":
-                                    if text[0].isnumeric():
-                                        c = f"{textField.objectName()}='{text}'"
-                                    else:
-                                        c = f"{textField.objectName()} {text}"
-                                case "real" | "double" | "float" | "integer" | \
-                                     "integer64":
-                                    if text[0].isnumeric():
-                                        c = f"{textField.objectName()}={text}"
-                                    else:
-                                        c = f"{textField.objectName()} {text}"
-                                case _:
-                                    c = f"{textField.objectName()}={text}"
-                    if conditions:
-                        conditions += "\nAND " + c
-                    else:
-                        conditions = "\nWHERE " + c
-        if conditions:
-            queryFields = Utilities.queryFieldList(self.fields)
-            # get table name
-            uriComponents = QgsProviderRegistry.instance().decodeUri(
-                self.activeMapLayer.dataProvider().name(),
-                self.activeMapLayer.source())
-            sourceConfig = Utilities.extractSourceURI(
-                self.activeMapLayer.storageType(),
-                uriComponents)
-            queryTable = sourceConfig.get("tablename")
-            # build sql query and execute
-            sql = f'SELECT {queryFields}\nFROM {queryTable}'
-            sql += conditions + ";"
-            # print(sql)
+                                        op += c
+                                conditions.append(f"{fieldName} {op} {val}")
+                            elif fieldType == "string":
+                                t = text.replace("'", "''")
+                                conditions.append(f"{fieldName} = '{t}'")
+                            elif text[0].isnumeric():
+                                conditions.append(f"{fieldName} = {text}")
+                            else:
+                                conditions.append(f"{fieldName} = '{text}'")
+        if len(conditions) > 0:
             self.layer.startEditing()
             mineData = self.layer.dataProvider()
             mineData.addAttributes(self.fields)
-            mineData = Utilities.readDatabase(
-                self,
-                sourceConfig,
-                self.fields,
-                sql,
+            mineData = Utilities.readDatabaseByConditions(
+                self, sourceConfig, self.fields,
+                querySchema, queryTable, conditions,
                 mineData)
             self.layer.commitChanges()
             self.parent.updateAttributeTable(mineData)

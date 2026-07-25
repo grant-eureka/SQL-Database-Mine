@@ -388,35 +388,16 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
                 uriComponents)
             # print(f'sourceConfig: {sourceConfig}')
 
-            # get selected key field values
-            queryKeys = Utilities.queryKeysList(
-                selection,
-                relation.primaryField,
-                keyField.typeName().lower())
-
-            # get attribute fields
-            # queryFields = Utilities.queryFieldList(fields)
+            # get query build information
             querySchema = sourceConfig.get("databasename")
             queryTable = sourceConfig.get("tablename")
             queryKeyField = relation.refField
+            queryKeys = Utilities.queryKeysList(selection, relation.primaryField)
 
             mineData = Utilities.readDatabaseByKeys(
-                self,
-                sourceConfig,
-                fields,
+                self, sourceConfig, fields,
                 querySchema, queryTable, queryKeyField, queryKeys,
                 mineData)
-            """
-            sql = f'SELECT {queryFields}\nFROM {queryTable}' \
-                f'\nWHERE {queryKeyField} IN ({queryKeys});'
-            # print(sql)
-            mineData = Utilities.readDatabase(
-                self,
-                sourceConfig,
-                fields,
-                queryFields, queryTable, queryKeyField, queryKeys,
-                mineData)
-            """
             QApplication.restoreOverrideCursor()
         elif isFileSource or isEsriShapefile:
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)

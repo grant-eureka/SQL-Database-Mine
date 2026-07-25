@@ -47,6 +47,7 @@ class SQLDBMine(QObject):
         self.toolbar.setAllowedAreas(Qt.ToolBarArea.TopToolBarArea)
         self.toolbar.setObjectName("SQL Database Mine")
         self.cid = 0
+    # /__init__
 
     def add_action(
             self,
@@ -120,6 +121,7 @@ class SQLDBMine(QObject):
 
         self.actions.append(action)
         return action
+    # /add_action
 
     def initGui(self):
         # Create the menu entries and toolbar icons inside the QGIS GUI.
@@ -133,6 +135,7 @@ class SQLDBMine(QObject):
             callback=self.readSelected,
             add_to_toolbar=True,
             parent=self.iface.mainWindow())
+    # /initGui
 
     def unload(self):
         # Removes the plugin menu item and icon from QGIS GUI.
@@ -143,9 +146,7 @@ class SQLDBMine(QObject):
             self.iface.removeToolBarIcon(action)
         # remove the toolbar
         del self.toolbar
-
-    def run(self):
-        print('Hi Netbeans')
+    # /unload
 
     def readSelected(self):
         # print('\n\n*****************************\nSQLDBMine')
@@ -179,23 +180,6 @@ class SQLDBMine(QObject):
                     "No features selected in active vector layer.\n"
                     "Query Feature Form available to select features."))
             # return
-
-#        print('active layer sourceName: '
-#              f'{activeLayer.sourceName()}')
-#        print('active layer storageType: '
-#              f'{activeLayer.storageType()}')
-#        print('active layer primaryKeyAttributes: '
-#              f'{activeLayer.primaryKeyAttributes()}')
-#        print('active layer dataProvider name: '
-#              f'{activeLayer.dataProvider().name()}')
-#        print('active layer dataProvider providerProperty: '
-#              f'{activeLayer.dataProvider().providerProperty()}')
-#        print('active layer dataProvider description: '
-#              f'{activeLayer.dataProvider().description()}')
-#        print('active layer dataProvider dataSourceUri: '
-#              f'{activeLayer.dataProvider().dataSourceUri()}')
-#        print('active layer dataProvider uri: '
-#              f'{activeLayer.dataProvider().uri()}')
 
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         # set unique process call ID
@@ -256,42 +240,28 @@ class SQLDBMine(QObject):
         elif selectedFeatureCount == 0:
             pass
         else:
-            # compose sql query
-            queryFields = Utilities.queryFieldList(fields)
-            tablename = sourceConfig.get("tablename")
+            # get query build information
+            querySchema = sourceConfig.get("databasename")
+            queryTable = sourceConfig.get("tablename")
             pks = activeLayer.primaryKeyAttributes()
-            primaryKey = Utilities.findPrimaryKey(fields, pks)
+            queryKeyField = Utilities.findPrimaryKey(fields, pks)
             if activeLayer.isSpatial():
                 queryKeys = Utilities.querySelectionFeatureIDs(selection)
             else:
-                keyField = activeLayer.fields().field(primaryKey)
-                queryKeys = Utilities.queryKeysList(
-                    selection,
-                    primaryKey,
-                    keyField.typeName().lower())
-            sql = f'SELECT {queryFields}\nFROM {tablename} ' \
-                  f'\nWHERE {primaryKey} IN ({queryKeys});'
-            # print(sql)
-            """
-            postgres example
-            from psycopg2 import sql as pysql
-            sql = pysql.SQL(
-                '""SELECT {queryFields}\nFROM {tablename} '
-                '\nWHERE {primaryKey} IN ({queryKeys});""'.format(
-                    tablename=pysql.Identifier(tablename),
-                    primaryKey=pysql.Identifier(primaryKey)))
-            """
+                queryKeys = Utilities.queryKeysList(selection, queryKeyField)
 
             mineLayer.startEditing()
-            mineData = Utilities.readDatabase(
-                self.parent, sourceConfig,
+            mineData = Utilities.readDatabaseByKeys(
+                self,
+                sourceConfig,
                 fields,
-                sql,
+                querySchema, queryTable, queryKeyField, queryKeys,
                 mineData)
             mineLayer.commitChanges()
 
         QApplication.restoreOverrideCursor()
         self.showAttributeTable(mineLayer)
+    # /readSelected
 
     def showAttributeTable(self, mineLayer):
         """showAttributeTable
@@ -302,3 +272,9 @@ class SQLDBMine(QObject):
         """
         self.window = SQLDBMineWindow(self.parent, self.iface, mineLayer)
         self.window.init(self.cid, self.level)
+    # /showAttributeTable
+
+    def run(self):
+        print('Hi Netbeans')
+    # /run
+# /SQLDBMine
