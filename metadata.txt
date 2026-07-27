@@ -26,8 +26,11 @@ tracker=https://github.com/grant-eureka/SQL-Database-Mine
 repository=https://plugins.qgis.org/
 
 changelog=
+  1.06.04
+    Update icons
+    Fix query "BETWEEN x AND y" to correctly split conditions between "AND" clause.
   1.06.03
-    Convert queries to use sqlalchemy and avoid SQL injection
+    Convert queries to use sqlalchemy and avoid SQL injection.
   1.06.02
     Release to QGIS plugin repository.
 

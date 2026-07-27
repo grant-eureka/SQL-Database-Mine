@@ -135,7 +135,7 @@ class SourceConfig():
     """ Class to store layer database source connection details.
     """
     """'Type' definition for database server connections.
-    To avoid warning of "Possible hardcoded password: 'None'":
+    To avoid warning of "Possible hardcoded ?: 'None'":
         'username' is translated to 'u'
         'password' is translated to 'p'
     """
@@ -1139,10 +1139,12 @@ class Utilities():
                 case ">=":
                     stmt = stmt.where(keyColumn.__ge__(val))
                 case "BETWEEN":
-                    if len(con) > 4:
-                        stmt = stmt.where(keyColumn.between(con[2], con[4]))
+                    if "__AND__" in val:
+                        p1 = val[0:val.index("__AND__") - 1]
+                        p2 = val[val.index("__AND__") + 8:]
+                        stmt = stmt.where(keyColumn.between(p1, p2))
                     else:
-                        stmt = stmt.where(keyColumn.__ge__(con[2]))
+                        stmt = stmt.where(keyColumn.__ge__(val))
                 case "IN":
                     queryKeys = val.lstrip("()").rstrip(")").split(",")
                     stmt = stmt.where(keyColumn.in_(queryKeys))

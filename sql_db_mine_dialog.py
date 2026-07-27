@@ -265,21 +265,24 @@ class SQLDBMineDialog(QDialog):
                 'Enter exact values for fields to query on.\n'
                 'Standard SQL comparison clauses can be entered by'
                 ' starting with a SQL comparison operator:\n') + \
-            '\tBETWEEN AND\n' + \
-            '\t=\n' + \
-            '\t>=\n' + \
-            '\t>\n' + \
-            '\tIN\n' + \
-            '\tIS NOT NULL\n' + \
-            '\tIS NOT\n' + \
+            '\t=x\n' + \
+            '\t!=x\n' + \
+            '\t>x\n' + \
+            '\t>=x\n' + \
+            '\t<x\n' + \
+            '\t<=x\n' + \
+            '\tBETWEEN x AND y\n' + \
             '\tIS NULL\n' + \
+            '\tIS NOT NULL\n' + \
             '\tIS\n' + \
-            '\tISNULL\n' + \
-            '\t<=\n' + \
-            '\t<\n' + \
+            '\tIN (x,y,z)\n' + \
             '\tNOT BETWEEN\n' + \
-            '\t!=\n' + \
-            '\tNOT IN'
+            '\tNOT IN\n' + \
+            '\tLIKE x\n' + \
+            '\tILIKE x\n' + \
+            '\tSTARTSWITH x\n' + \
+            '\tENDSWITH x\n' + \
+            '\tCONTAINS x\n'
         MessageBoxes.messageBox(
             self,
             MessageBoxes.INFORMATION,
@@ -303,7 +306,8 @@ class SQLDBMineDialog(QDialog):
         # queryKeys = Utilities.queryKeysList(selection, relation.primaryField)
 
         conditions = []
-        operators = ['=', '<', '>', '!', 'BETWEEN', 'IN', 'IS', 'NOT', 'LIKE', 'ILIKE', 'STARTSWITH', 'ENDSWITH', 'CONTAINS']
+        operators = ['=', '<', '>', '!', 'BETWEEN', 'IN', 'IS', 'NOT',
+                     'LIKE', 'ILIKE', 'STARTSWITH', 'ENDSWITH', 'CONTAINS']
         # get field names and conditions
         for textField in self.textFields:
             text = textField.text()
@@ -326,8 +330,15 @@ class SQLDBMineDialog(QDialog):
                     elif text.upper().strip() == "NOT IN":
                         conditions.append(f"{fieldName} NOTIN")
                     else:
-                        first = text.split()[0].upper()
-                        if first in operators:
+                        con = text.split()
+                        first = con[0].upper()
+                        if first == "BETWEEN":
+                            con = text.split()
+                            for i, item in enumerate(con):
+                                if item.upper() == 'AND':
+                                    con[i] = "__AND__"
+                            conditions.append(f"{fieldName} {' '.join(con)}")
+                        elif first in operators:
                             conditions.append(f"{fieldName} {text}")
                         else:
                             if text[0] in operators:
@@ -348,11 +359,11 @@ class SQLDBMineDialog(QDialog):
                                 conditions.append(f"{fieldName} {op} {val}")
                             elif fieldType == "string":
                                 t = text.replace("'", "''")
-                                conditions.append(f"{fieldName} = '{t}'")
+                                conditions.append(f"{fieldName} = {t}")
                             elif text[0].isnumeric():
                                 conditions.append(f"{fieldName} = {text}")
                             else:
-                                conditions.append(f"{fieldName} = '{text}'")
+                                conditions.append(f"{fieldName} = {text}")
         if len(conditions) > 0:
             self.layer.startEditing()
             mineData = self.layer.dataProvider()
