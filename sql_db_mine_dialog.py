@@ -330,6 +330,12 @@ class SQLDBMineDialog(QDialog):
                     elif text.upper().strip() == "NOT IN":
                         conditions.append(f"{fieldName} NOTIN")
                     else:
+                        if text.find('(') > 1 \
+                           and text.find('(') < len(text) - 2 \
+                           and text[len(text) - 1] == ')':
+                            if text[text.find('(') - 1] != ' ':
+                                text = text[0:text.find('(')] + " " + \
+                                    text[text.find('('):]
                         con = text.split()
                         first = con[0].upper()
                         if first == "BETWEEN":

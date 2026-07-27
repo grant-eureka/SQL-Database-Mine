@@ -29,6 +29,7 @@ changelog=
   1.06.04
     Update icons
     Fix query "BETWEEN x AND y" to correctly split conditions between "AND" clause.
+    Query values of operators can now contain optional quotes and and enclosing brackets.
   1.06.03
     Convert queries to use sqlalchemy and avoid SQL injection.
   1.06.02
@@ -37,5 +38,5 @@ changelog=
 tags=QGIS, python, vector, attribute, table, feature, SQL, database, server, relation, join, index, query, inquiry
 category=Database
 icon=icon.svg
-experimental=True
+experimental=False
 deprecated=False
