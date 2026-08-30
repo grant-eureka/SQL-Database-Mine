@@ -100,6 +100,9 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
         self.ui.relationsList.setToolTip(
             MessageBoxes.translate("Select relationship"))
         self.getRelations()
+        self.relationsListKeyPressEvent = self.ui.relationsList.keyPressEvent
+        self.onkeyPressEvent = self.keyPressEvent
+        self.ui.relationsList.keyPressEvent = self.onkeyPressEvent
 
         # set widget settings
         self.ui.mineButton.setIcon(QIcon(self.iconRelations))
@@ -392,7 +395,8 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
             querySchema = sourceConfig.get("databasename")
             queryTable = sourceConfig.get("tablename")
             queryKeyField = relation.refField
-            queryKeys = Utilities.queryKeysList(selection, relation.primaryField)
+            queryKeys = Utilities.queryKeysList(
+                selection, relation.primaryField)
 
             mineData = Utilities.readDatabaseByKeys(
                 self, sourceConfig, fields,
@@ -452,42 +456,91 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
         self.activeLayer.removeSelection()
     # /selectNone
 
+    # Action to copy selected cell from attribute table into clipboard
+    def copyCell(self):
+        try:
+            index = self.selectionModel.currentIndex()
+            row = index.row()
+            column = index.column()
+            copyText = index.sibling(row, column).data()
+            QApplication.clipboard().setText(copyText)
+            msg = MessageBoxes.translate("Cell copied to clipboard.")
+            MessageBoxes.messageBox(
+                self,
+                MessageBoxes.INFORMATION,
+                APP_NAME,
+                msg)
+            return True
+        except ():
+            return False
+
+    # make table selection of current row
+    def getCopyRow(self):
+        selection = self.activeLayer.getFeatures()
+        try:
+            index = self.selectionModel.currentIndex()
+            id = self.tableFilterModel.rowToId(index)
+            features = []
+            for feature in selection:
+                fid = feature.id()
+                if fid == id:
+                    attributes = []
+                    attribute = feature.attributes()
+                    attributes.append(attribute)
+                    features.append(feature)
+            selection = features
+        except ():
+            selection = self.activeLayer.selectedFeatures()
+        return selection
+
     # Action to copy selected features from attribute table into clipboard
-    def copyTable(self):
-        copy_text = ''
+    def copyTable(self, cells=False, current=False):
+        focus = QApplication.focusWidget()
+        # copy current focus cell value
+        if cells and focus == self.ui.tableView:
+            if self.copyCell():
+                return
+
+        # make selection of current row
+        if current and focus == self.ui.tableView:
+            selection = self.getCopyRow()
+        else:
+            selection = self.activeLayer.selectedFeatures()
+
+        # current focus cell not found, so copy all selected rows
+        copyText = ''
         for c in range(self.ui.tableView.horizontalHeader().count()):
             if c > 0:
-                copy_text += '\t'
-            copy_text += '"' + self.tableModel.headerData(
+                copyText += '\t'
+            copyText += '"' + self.tableModel.headerData(
                 c, Qt.Orientation.Horizontal, Qt.ItemDataRole.DisplayRole) + '"'
-        selection = self.activeLayer.selectedFeatures()
         fields = self.activeLayer.fields()
         i = 0
         for feature in selection:
             i += 1
-            copy_text += '\n'
+            copyText += '\n'
             first = True
             for field in fields:
                 if first:
                     first = False
                 else:
-                    copy_text += '\t'
+                    copyText += '\t'
                 if feature[field.name()]:
                     if field.typeName() == "String":
-                        copy_text += f'"{feature[field.name()]}"'
+                        copyText += f'"{feature[field.name()]}"'
                     elif field.typeName() == "DateTime":
                         d = feature[field.name()].toPyDateTime()
-                        copy_text += f'{d:"%Y-%m-%d %H:%M:%S%z"}'
+                        copyText += f'{d:"%Y-%m-%d %H:%M:%S%z"}'
                     elif field.typeName() == "Date":
                         d = feature[field.name()].toPyDate()
-                        copy_text += f'{d:%Y-%m-%d}'
+                        copyText += f'{d:%Y-%m-%d}'
                     elif field.typeName() == "Time":
                         d = feature[field.name()].toPyTime()
-                        copy_text += f'{d:%H:%M:%S%z}'
+                        copyText += f'{d:%H:%M:%S%z}'
                     else:
-                        copy_text += f'{feature[field.name()]}'
-        copy_text += '\n'
-        QApplication.clipboard().setText(copy_text)
+                        copyText += f'{feature[field.name()]}'
+        copyText += '\n'
+        QApplication.clipboard().setText(copyText)
         msg = MessageBoxes.translate(f"{i} features copied to clipboard.")
         MessageBoxes.messageBox(
             self,
@@ -595,17 +648,36 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
         return self.activeLayer
     # /getMineLayer
 
-    # Action to copy selected rows to clipboard
+    # Key Action to copy selected rows to clipboard or select rows
     def keyPressEvent(self, event):
-        super().keyPressEvent(event)
-        if (
-            event.key() == Qt.Key.Key_C and (
-                event.modifiers() & Qt.KeyboardModifier.ControlModifier)):
-            self.copyTable()
-        elif (
-            event.key() == Qt.Key.Key_A and (
-                event.modifiers() & Qt.KeyboardModifier.ControlModifier)):
+        alt = Qt.KeyboardModifier.AltModifier
+        ctrl = Qt.KeyboardModifier.ControlModifier
+        shift = Qt.KeyboardModifier.ShiftModifier
+        key = event.key()
+        modifiers = event.modifiers()
+        focus = QApplication.focusWidget()
+        # print(f"{focus} : key='{key}' modifiers={modifiers}")
+
+        if (key == Qt.Key.Key_C and (
+                modifiers & ctrl) and (modifiers & alt)):
+            self.copyTable(cells=False, current=True)
+        elif (key == Qt.Key.Key_C and (
+                modifiers & ctrl) and (modifiers & shift)):
+            self.copyTable(cells=False, current=False)
+        elif (key == Qt.Key.Key_C and (
+                modifiers & ctrl)):
+            self.copyTable(cells=True, current=False)
+        elif (key == Qt.Key.Key_A and (
+                modifiers & ctrl) and (modifiers & shift)):
+            self.selectNone()
+        elif (key == Qt.Key.Key_A and (
+                modifiers & ctrl)):
             self.selectAll()
+        else:
+            if focus == self.ui.relationsList:
+                self.relationsListKeyPressEvent(event)
+            else:
+                super().keyPressEvent(event)
     # /keyPressEvent
 
     # Action to display help about dialog

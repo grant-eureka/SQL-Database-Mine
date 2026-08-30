@@ -2,7 +2,7 @@
 
 [general]
 name=SQL Database Mine
-version=1.06.03
+version=1.06.05
 qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
 supportsQt6=True
@@ -26,6 +26,12 @@ tracker=https://github.com/grant-eureka/SQL-Database-Mine
 repository=https://plugins.qgis.org/
 
 changelog=
+  1.06.05
+    Added key stroke Ctrl+Shift+A to clear feature selection in table.
+    Key stroke Ctrl+A still selects all features in table.
+    Ctrl+C now copies current focus cell from table to clipboard.
+    Ctrl+Alt+C now copies current row to clipboard.
+    Ctrl+Shift+C now copies all selected feature rows to clipboard.
   1.06.04
     Update icons
     Fix query "BETWEEN x AND y" to correctly split conditions between "AND" clause.
