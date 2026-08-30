@@ -27,7 +27,7 @@ repository=https://plugins.qgis.org/
 
 changelog=
   1.06.05
-    Added key stroke Ctrl+Shift+A to clear feature selection in table.
+    Added key stroke Ctrl+Shift+A to clear feature selection from table.
     Key stroke Ctrl+A still selects all features in table.
     Ctrl+C now copies current focus cell from table to clipboard.
     Ctrl+Alt+C now copies current row to clipboard.

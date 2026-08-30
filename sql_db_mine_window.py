@@ -501,7 +501,7 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
             if self.copyCell():
                 return
 
-        # make selection of current row
+        # make selection of current row in table
         if current and focus == self.ui.tableView:
             selection = self.getCopyRow()
         else:
