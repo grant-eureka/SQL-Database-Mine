@@ -4,7 +4,7 @@
 """
 /***************************************************************************
  SQLDBMineDialog
-                                A QGIS plugin
+                                 A QGIS plugin
  An attribute query dialog
  Create query field for each field in layer
  Execute database sql query and puts results in parent display table
@@ -196,7 +196,6 @@ class SQLDBMineDialog(QDialog):
             Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.helpButton.setText(
             QCoreApplication.translate("MainWindow", u"Help", None))
-        self.helpButton.setIcon(QIcon(self.iconReturn))
         self.helpButton.setToolTip(
             MessageBoxes.translate("Query help"))
         self.helpButton.setSizePolicy(sizePolicyFixed)
@@ -248,14 +247,24 @@ class SQLDBMineDialog(QDialog):
 
     # Action to copy selected rows to clipboard
     def keyPressEvent(self, event):
-        super().keyPressEvent(event)
-        if event.key() == Qt.Key.Key_F1:
+        # alt = Qt.KeyboardModifier.AltModifier
+        ctrl = Qt.KeyboardModifier.ControlModifier
+        shift = Qt.KeyboardModifier.ShiftModifier
+        key = event.key()
+        modifiers = event.modifiers()
+
+        if (key == Qt.Key.Key_F and (
+                modifiers & ctrl)):
+            self.executeQuery()
+        elif (key == Qt.Key.Key_V and (
+                modifiers & ctrl) and (modifiers & shift)):
+            self.copyQuery()
+        elif key == Qt.Key.Key_F1:
             self.help()
-        elif event.key() == Qt.Key.Key_F3:
+        elif key == Qt.Key.Key_F3:
             self.executeQuery()
-        elif event.key() == Qt.Key.Key_F and \
-                (event.modifiers() & Qt.KeyboardModifier.ControlModifier):
-            self.executeQuery()
+        else:
+            super().keyPressEvent(event)
     # /keyPressEvent
 
     def help(self):
@@ -264,28 +273,124 @@ class SQLDBMineDialog(QDialog):
                 u'Help on SQL Database Query Form:\n\n'
                 'Enter exact values for fields to query on.\n'
                 'Standard SQL comparison clauses can be entered by'
-                ' starting with a SQL comparison operator:\n') + \
-            '\tBETWEEN AND\n' + \
-            '\t=\n' + \
-            '\t>=\n' + \
-            '\t>\n' + \
-            '\tIN\n' + \
-            '\tIS NOT NULL\n' + \
-            '\tIS NOT\n' + \
+                ' starting with a SQL comparison operator:\n')
+        help += \
+            '\t=x\n' + \
+            '\t!=x\n' + \
+            '\t>x\n' + \
+            '\t>=x\n' + \
+            '\t<x\n' + \
+            '\t<=x\n' + \
+            '\tBETWEEN x AND y\n' + \
             '\tIS NULL\n' + \
+            '\tIS NOT NULL\n' + \
             '\tIS\n' + \
-            '\tISNULL\n' + \
-            '\t<=\n' + \
-            '\t<\n' + \
+            '\tIN (x,y,z)\n' + \
             '\tNOT BETWEEN\n' + \
-            '\t!=\n' + \
-            '\tNOT IN'
+            '\tNOT IN\n' + \
+            '\tLIKE x\n' + \
+            '\tILIKE x\n' + \
+            '\tSTARTSWITH x\n' + \
+            '\tENDSWITH x\n' + \
+            '\tCONTAINS x\n\n'
+        help += \
+            MessageBoxes.translate(
+                u'Tip: Use Ctrl+Shift+V to copy contents of '
+                'selected feature into query form.')
         MessageBoxes.messageBox(
             self,
             MessageBoxes.INFORMATION,
             f'{Utilities.getApptitle(self)} : Query Help',
             help)
     # /help
+
+    # Action to copy current feature details to query form
+    def copyQuery(self):
+        selection = self.parent.getCopyRow()
+        for feature in selection:
+            for textField in self.textFields:
+                fieldName = textField.objectName()
+                fieldType = None
+                for field in self.fields:
+                    if field.name() == fieldName:
+                        fieldType = field.typeName()
+                if feature[fieldName]:
+                    if fieldType == "String":
+                        copyText = f'{feature[fieldName]}'
+                    elif fieldType == "DateTime":
+                        d = feature[fieldName].toPyDateTime()
+                        copyText = f'{d:%Y-%m-%d %H:%M:%S%z}'
+                    elif fieldType == "Date":
+                        d = feature[fieldName].toPyDate()
+                        copyText = f'{d:%Y-%m-%d}'
+                    elif fieldType == "Time":
+                        d = feature[fieldName].toPyTime()
+                        copyText = f'{d:%H:%M:%S%z}'
+                    else:
+                        copyText = f'{feature[fieldName]}'
+                    textField.setText(copyText)
+    # /copyQuery
+
+    # Make sure there is a space around operators
+    def spaceQueryOperator(self, text):
+        op = ""
+        val = ""
+        doVal = False
+        for c in text:
+            if doVal:
+                val += c
+            elif c not in "=<>!":
+                doVal = True
+                if c not in " ":
+                    val += " "
+                val += c
+            else:
+                op += c
+        return (op, val)
+    # /spaceQueryOperator
+
+    # Build query conditions from query form
+    def buildQueryCondition(self, conditions, text, fieldName, fieldType):
+        operators = ['=', '<', '>', '!', 'BETWEEN', 'IN', 'IS', 'NOT',
+                     'LIKE', 'ILIKE', 'STARTSWITH', 'ENDSWITH', 'CONTAINS']
+        if text.upper()[0:3] == 'IS ':
+            text = text[3:]
+        stripText = text.upper().strip()
+        if stripText == "NULL" or stripText == "NONE":
+            conditions.append(f"{fieldName} IS NULL")
+        elif stripText == "NOT NULL" or stripText == "NOT NONE":
+            conditions.append(f"{fieldName} ISNOT NULL")
+        elif stripText == "NOT IN":
+            conditions.append(f"{fieldName} NOTIN")
+        else:
+            if text.find('(') > 1 \
+               and text.find('(') < len(text) - 2 \
+               and text[len(text) - 1] == ')':
+                if text[text.find('(') - 1] != ' ':
+                    text = text[0:text.find('(')] + " " + \
+                        text[text.find('('):]
+            con = text.split()
+            first = con[0].upper()
+            if first == "BETWEEN":
+                con = text.split()
+                for i, item in enumerate(con):
+                    if item.upper() == 'AND':
+                        con[i] = "__AND__"
+                conditions.append(f"{fieldName} {' '.join(con)}")
+            elif first in operators:
+                conditions.append(f"{fieldName} {text}")
+            else:
+                if text[0] in operators:
+                    (op, val) = self.spaceQueryOperator(text)
+                    conditions.append(f"{fieldName} {op} {val}")
+                elif fieldType == "string":
+                    t = text.replace("'", "''")
+                    conditions.append(f"{fieldName} = {t}")
+                elif text[0].isnumeric():
+                    conditions.append(f"{fieldName} = {text}")
+                else:
+                    conditions.append(f"{fieldName} = {text}")
+    # /buildQueryCondition
 
     # Action to display a query form for the active layer
     def executeQuery(self):
@@ -299,11 +404,8 @@ class SQLDBMineDialog(QDialog):
         # get query build information
         querySchema = sourceConfig.get("databasename")
         queryTable = sourceConfig.get("tablename")
-        # queryKeyField = relation.refField
-        # queryKeys = Utilities.queryKeysList(selection, relation.primaryField)
 
         conditions = []
-        operators = ['=', '<', '>', '!', 'BETWEEN', 'IN', 'IS', 'NOT', 'LIKE', 'ILIKE', 'STARTSWITH', 'ENDSWITH', 'CONTAINS']
         # get field names and conditions
         for textField in self.textFields:
             text = textField.text()
@@ -315,44 +417,8 @@ class SQLDBMineDialog(QDialog):
                         field = f
                 fieldType = field.typeName().lower()
                 if field:
-                    if text.upper().strip() == "NULL":
-                        conditions.append(f"{fieldName} IS NULL")
-                    elif text.upper().strip() == "NONE":
-                        conditions.append(f"{fieldName} IS NULL")
-                    elif text.upper().strip() == "NOT NULL":
-                        conditions.append(f"{fieldName} ISNOT NULL")
-                    elif text.upper().strip() == "NOT NONE":
-                        conditions.append(f"{fieldName} ISNOT NULL")
-                    elif text.upper().strip() == "NOT IN":
-                        conditions.append(f"{fieldName} NOTIN")
-                    else:
-                        first = text.split()[0].upper()
-                        if first in operators:
-                            conditions.append(f"{fieldName} {text}")
-                        else:
-                            if text[0] in operators:
-                                # Make sure there is a space around operators
-                                op = ""
-                                val = ""
-                                doVal = False
-                                for c in text:
-                                    if doVal:
-                                        val += c
-                                    elif c not in "=<>!":
-                                        doVal = True
-                                        if c not in " ":
-                                            val += " "
-                                        val += c
-                                    else:
-                                        op += c
-                                conditions.append(f"{fieldName} {op} {val}")
-                            elif fieldType == "string":
-                                t = text.replace("'", "''")
-                                conditions.append(f"{fieldName} = '{t}'")
-                            elif text[0].isnumeric():
-                                conditions.append(f"{fieldName} = {text}")
-                            else:
-                                conditions.append(f"{fieldName} = '{text}'")
+                    self.buildQueryCondition(
+                        conditions, text, fieldName, fieldType)
         if len(conditions) > 0:
             self.layer.startEditing()
             mineData = self.layer.dataProvider()

@@ -135,7 +135,7 @@ class SourceConfig():
     """ Class to store layer database source connection details.
     """
     """'Type' definition for database server connections.
-    To avoid warning of "Possible hardcoded password: 'None'":
+    To avoid warning of "Possible hardcoded ?: 'None'":
         'username' is translated to 'u'
         'password' is translated to 'p'
     """
@@ -506,6 +506,22 @@ class Utilities():
                 return iterable[0]
         return None
     # /findFirst
+
+    def stripDelimiters(text):
+        """Strip enclosing brackets and delimiters from string
+        :param text: Original string that may be be delimited.
+        :type text: str
+
+        :returns: String with outside brackets and quotes removed.
+        :rtype: Boolean
+        """
+        t = text
+        if len(t) > 1:
+            if t[0] == '(' and t[len(text) - 1] == ')':
+                t = t.lstrip('(').rstrip(')')
+            t = t.lstrip('"\'').rstrip('"\'')
+        return t
+    # /stripDelimiters
 
     def isDatabase(storageType):
         """Test if a layer source type is a supported database
@@ -1119,6 +1135,7 @@ class Utilities():
             alchemyTable.append_column(column)
         stmt = select(alchemyTable)
         for condition in queryConditions:
+            # print(f"{condition}")
             con = condition.split()
             if len(con) > 2:
                 field = con[0]
@@ -1127,50 +1144,75 @@ class Utilities():
             keyColumn = alchemyTable.columns.get(field)
             match op.upper():
                 case "=" | "==":
-                    stmt = stmt.where(keyColumn.__eq__(val))
+                    stmt = stmt.where(keyColumn.__eq__(
+                        Utilities.stripDelimiters(val)))
                 case "!=" | "<>":
-                    stmt = stmt.where(keyColumn.__ne__(val))
+                    stmt = stmt.where(keyColumn.__ne__(
+                        Utilities.stripDelimiters(val)))
                 case "<":
-                    stmt = stmt.where(keyColumn.__lt__(val))
+                    stmt = stmt.where(keyColumn.__lt__(
+                        Utilities.stripDelimiters(val)))
                 case "<=":
-                    stmt = stmt.where(keyColumn.__le__(val))
+                    stmt = stmt.where(keyColumn.__le__(
+                        Utilities.stripDelimiters(val)))
                 case ">":
-                    stmt = stmt.where(keyColumn.__gt__(val))
+                    stmt = stmt.where(keyColumn.__gt__(
+                        Utilities.stripDelimiters(val)))
                 case ">=":
-                    stmt = stmt.where(keyColumn.__ge__(val))
+                    stmt = stmt.where(keyColumn.__ge__(
+                        Utilities.stripDelimiters(val)))
                 case "BETWEEN":
-                    if len(con) > 4:
-                        stmt = stmt.where(keyColumn.between(con[2], con[4]))
+                    if "__AND__" in val:
+                        p1 = val[0:val.index("__AND__") - 1]
+                        p1 = Utilities.stripDelimiters(p1)
+                        p2 = val[val.index("__AND__") + 8:]
+                        p2 = Utilities.stripDelimiters(p2)
+                        stmt = stmt.where(keyColumn.between(p1, p2))
                     else:
-                        stmt = stmt.where(keyColumn.__ge__(con[2]))
+                        stmt = stmt.where(keyColumn.__ge__(
+                            Utilities.stripDelimiters(val)))
                 case "IN":
                     queryKeys = val.lstrip("()").rstrip(")").split(",")
+                    for i, item in enumerate(queryKeys):
+                        queryKeys[i] = Utilities.stripDelimiters(
+                            queryKeys[i].strip())
                     stmt = stmt.where(keyColumn.in_(queryKeys))
                 case "NOTIN":
                     queryKeys = val.lstrip("()").rstrip(")").split(",")
+                    for i, item in enumerate(queryKeys):
+                        queryKeys[i] = Utilities.stripDelimiters(
+                            queryKeys[i].strip())
                     stmt = stmt.where(keyColumn.not_in(queryKeys))
                 case "IS":
                     if val == "NULL":
                         stmt = stmt.where(keyColumn.is_(None))
                     else:
-                        stmt = stmt.where(keyColumn.is_(val))
+                        stmt = stmt.where(keyColumn.is_(
+                            Utilities.stripDelimiters(val)))
                 case "ISNOT":
                     if val == "NULL":
                         stmt = stmt.where(keyColumn.is_not(None))
                     else:
-                        stmt = stmt.where(keyColumn.is_not(val))
+                        stmt = stmt.where(keyColumn.is_not(
+                            Utilities.stripDelimiters(val)))
                 case "LIKE":
-                    stmt = stmt.where(keyColumn.like(val))
+                    stmt = stmt.where(keyColumn.like(
+                        Utilities.stripDelimiters(val)))
                 case "ILIKE":
-                    stmt = stmt.where(keyColumn.ilike(val))
+                    stmt = stmt.where(keyColumn.ilike(
+                        Utilities.stripDelimiters(val)))
                 case "STARTSWITH":
-                    stmt = stmt.where(keyColumn.startswith(val))
+                    stmt = stmt.where(keyColumn.startswith(
+                        Utilities.stripDelimiters(val)))
                 case "ENDSWITH":
-                    stmt = stmt.where(keyColumn.endswith(val))
+                    stmt = stmt.where(keyColumn.endswith(
+                        Utilities.stripDelimiters(val)))
                 case "CONTAINS":
-                    stmt = stmt.where(keyColumn.contains(val))
+                    stmt = stmt.where(keyColumn.contains(
+                        Utilities.stripDelimiters(val)))
                 case _:
-                    stmt = stmt.where(keyColumn.__eq__(val))
+                    stmt = stmt.where(keyColumn.__eq__(
+                        Utilities.stripDelimiters(val)))
         # print(stmt)
         queryData = session.execute(stmt)
         for row in queryData:

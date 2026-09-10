@@ -127,7 +127,7 @@ class SQLDBMine(QObject):
         # Create the menu entries and toolbar icons inside the QGIS GUI.
         icon_plugin = '{}{}'.format(
             os.path.dirname(__file__),
-            os.path.join(os.sep, 'images', 'icon.png'))
+            os.path.join(os.sep, 'images', 'sql-database-mine-32.png'))
         self.add_action(
             icon_plugin,
             text="SQL Database &Mine",

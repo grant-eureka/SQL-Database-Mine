@@ -2,7 +2,7 @@
 
 [general]
 name=SQL Database Mine
-version=1.06.03
+version=1.06.06
 qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
 supportsQt6=True
@@ -26,13 +26,26 @@ tracker=https://github.com/grant-eureka/SQL-Database-Mine
 repository=https://plugins.qgis.org/
 
 changelog=
+  1.06.06
+    Added key stroke Ctrl+Shift+V in query dialog to copy current row values to query.
+    Query now ignores the word "IN" from query dialog.
+  1.06.05
+    Added key stroke Ctrl+Shift+A to clear feature selection from table.
+    Key stroke Ctrl+A still selects all features in table.
+    Ctrl+C now copies current focus cell from table to clipboard.
+    Ctrl+Alt+C now copies current row to clipboard.
+    Ctrl+Shift+C now copies all selected feature rows to clipboard.
+  1.06.04
+    Update icons
+    Fix query "BETWEEN x AND y" to correctly split conditions between "AND" clause.
+    Query values of operators can now contain optional quotes and and enclosing brackets.
   1.06.03
-    Convert queries to use sqlalchemy and avoid SQL injection
+    Convert queries to use sqlalchemy and avoid SQL injection.
   1.06.02
     Release to QGIS plugin repository.
 
 tags=QGIS, python, vector, attribute, table, feature, SQL, database, server, relation, join, index, query, inquiry
 category=Database
 icon=icon.svg
-experimental=True
+experimental=False
 deprecated=False
