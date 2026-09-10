@@ -4,7 +4,7 @@
 """
 /***************************************************************************
  SQLDBMineDialog
-                                 A QGIS plugin
+                                A QGIS plugin
  An attribute query dialog
  Create query field for each field in layer
  Execute database sql query and puts results in parent display table
