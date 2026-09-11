@@ -700,6 +700,7 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
         env += f'&nbsp;&nbsp;Python v.{sys.version}<br>'
         env += f'&nbsp;&nbsp;Qt v.{QtCore.QT_VERSION_STR}<br>'
         env += f'&nbsp;&nbsp;PyQt v.{QtCore.PYQT_VERSION_STR}<br>'
+        env += f'&nbsp;&nbsp;SQLAlchemy v.{Utilities.getAlchemyVersion()}<br>'
         env += f'&nbsp;&nbsp;QGIS v.{Qgis.QGIS_VERSION}<br><br>'
         if author:
             env += f'Author: {author}<br><br>'

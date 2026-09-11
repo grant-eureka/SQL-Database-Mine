@@ -2,7 +2,7 @@
 
 [general]
 name=SQL Database Mine
-version=1.06.06
+version=1.06.07
 qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
 supportsQt6=True
@@ -17,7 +17,7 @@ about=Mine data from selected features within a QGIS vector layer.
   A query form is also included to enable SQL database searches and view the resulting features on the QGIS map.
   The inbuilt QGIS features to view table data loads and scans the layers full data, which is unusable for large datasets.
   SQL Database Mine performs the query on the database server and only deals with the resulting dataset.
-  Requires Python module "sqlalchemy".  This should be installed from your operating system distribution.
+  Requires Python module "SQLAlchemy".  This should be installed from your operating system distribution.
 
 author=Grant Pearson, Eureka Technology Limited
 email=grant.eureka@xtra.co.nz
@@ -26,9 +26,11 @@ tracker=https://github.com/grant-eureka/SQL-Database-Mine
 repository=https://plugins.qgis.org/
 
 changelog=
+  1.06.07
+    Include SQLAlchemy version information in about dialog.
   1.06.06
     Added key stroke Ctrl+Shift+V in query dialog to copy current row values to query.
-    Query now ignores the word "IN" from query dialog.
+    Query now ignores the word "IN" from query dialog, correcting SQL error.
   1.06.05
     Added key stroke Ctrl+Shift+A to clear feature selection from table.
     Key stroke Ctrl+A still selects all features in table.
@@ -40,7 +42,7 @@ changelog=
     Fix query "BETWEEN x AND y" to correctly split conditions between "AND" clause.
     Query values of operators can now contain optional quotes and and enclosing brackets.
   1.06.03
-    Convert queries to use sqlalchemy and avoid SQL injection.
+    Convert queries to use SQLAlchemy and avoid SQL injection.
   1.06.02
     Release to QGIS plugin repository.
 

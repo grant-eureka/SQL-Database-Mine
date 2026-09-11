@@ -86,6 +86,7 @@ try:
         String,
         DateTime, Date, Time,
         Integer, Double, Float)
+    from sqlalchemy import __version__ as sqlalchemyVersion
     HAS_ALCHEMY = True
 except ImportError:
     HAS_ALCHEMY = False
@@ -522,6 +523,17 @@ class Utilities():
             t = t.lstrip('"\'').rstrip('"\'')
         return t
     # /stripDelimiters
+
+    def getAlchemyVersion():
+        """Get version of sqlalchemy installed
+
+        :returns: Version description of sqlalchemy.
+        :rtype: Str
+        """
+        if HAS_ALCHEMY:
+            return sqlalchemyVersion
+        return "None"
+    # /getAlchemyVersion
 
     def isDatabase(storageType):
         """Test if a layer source type is a supported database
