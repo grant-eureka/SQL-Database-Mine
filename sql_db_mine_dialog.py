@@ -286,8 +286,8 @@ class SQLDBMineDialog(QDialog):
             '\tIS NOT NULL\n' + \
             '\tIS\n' + \
             '\tIN (x,y,z)\n' + \
-            '\tNOT BETWEEN\n' + \
-            '\tNOT IN\n' + \
+            '\tNOT BETWEEN x AND y\n' + \
+            '\tNOT IN (x,y,z)\n' + \
             '\tLIKE x\n' + \
             '\tILIKE x\n' + \
             '\tSTARTSWITH x\n' + \

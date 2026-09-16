@@ -829,37 +829,30 @@ class Utilities():
                 if not pk:
                     pk = Utilities.findFirst(
                         fields,
-                        lambda field: any(field.name().lower().endswith('id'),
-                                          field.name().lower().endswith('index')
-                                          ))
+                        lambda field: field.name().lower().endswith('id')
+                    )
                 if not pk:
                     pk = Utilities.findFirst(
                         fields,
-                        lambda field: any(field.name().lower().endswith('no'),
-                                          field.name().lower().endswith('num')
-                                          ))
+                        lambda field: field.name().lower().endswith('index')
+                    )
+                if not pk:
+                    pk = Utilities.findFirst(
+                        fields,
+                        lambda field: field.name().lower().endswith('no')
+                    )
+                if not pk:
+                    pk = Utilities.findFirst(
+                        fields,
+                        lambda field: field.name().lower().endswith('num')
+                    )
+                if not pk:
+                    pk = Utilities.findFirst(
+                        fields,
+                        lambda field: field.name().lower().endswith('code')
+                    )
                 if pk:
                     primaryKey = pk.name()
-                """
-                for field in fields:
-                    if not primaryKey \
-                       and field.typeName().lower().startswith('int'):
-                        primaryKey = field.name()
-                if not primaryKey:
-                    for field in fields:
-                        isIndex = field.name().lower().endswith('id') \
-                            or field.name().lower().endswith('index')
-                        isprimaryKey = not primaryKey and isIndex
-                        if isprimaryKey:
-                            primaryKey = field.name()
-                if not primaryKey:
-                    for field in fields:
-                        isIndex = field.name().lower().endswith('no') \
-                            or field.name().lower().endswith('num')
-                        isprimaryKey = not primaryKey and isIndex
-                        if isprimaryKey:
-                            primaryKey = field.name()
-                """
         return primaryKey
     # /findPrimaryKey
 

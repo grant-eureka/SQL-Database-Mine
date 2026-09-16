@@ -70,6 +70,8 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
             os.path.join('images', 'map-icon-disabled.png'))
         self.iconReturn = Utilities.getIcon(
             os.path.join('images', 'return.png'))
+        self.iconHelp = Utilities.getIcon(
+            os.path.join('images', 'help.png'))
         self.iconAbout = Utilities.getIcon(
             os.path.join('images', 'about.png'))
         self.iconExit = Utilities.getIcon(
@@ -150,6 +152,11 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
         self.ui.returnButton.setToolTip(
             MessageBoxes.translate("Return to previous level"))
         self.ui.returnButton.clicked.connect(self.closeWindow)
+
+        self.ui.helpButton.setIcon(QIcon(self.iconHelp))
+        self.ui.helpButton.setToolTip(
+            MessageBoxes.translate("Application Help"))
+        self.ui.helpButton.clicked.connect(self.help)
 
         self.ui.aboutButton.setIcon(QIcon(self.iconAbout))
         self.ui.aboutButton.setToolTip(
@@ -673,12 +680,79 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
         elif (key == Qt.Key.Key_A and (
                 modifiers & ctrl)):
             self.selectAll()
+        elif key == Qt.Key.Key_F1:
+            self.help()
+        elif key == Qt.Key.Key_F3:
+            self.showQueryForm()
         else:
             if focus == self.ui.relationsList:
                 self.relationsListKeyPressEvent(event)
             else:
                 super().keyPressEvent(event)
     # /keyPressEvent
+
+    # Action to display help dialog
+    def help(self):
+        help = f'\n<h2>{Utilities.getApptitle(self)}</h2>'
+        help += \
+            '<p>' + \
+            MessageBoxes.translate(
+                u'The first step in QGIS SQL database mining is to create your'
+                ' vector layers in your QGIS Project and then define the'
+                ' relationships between those layers.\n'
+                'Use Project Properties to add Relations, linking layers'
+                ' by key fields.\n'
+                'Alternatively, a relation manager plugin can be used.'
+            ) + '</p>'
+        help += \
+            '<p>' + \
+            MessageBoxes.translate(
+                u'The next step is to select your QGIS vector layer and any'
+                ' features within that layer. Database mining can then commence'
+                ' with those features.'
+            ) + '</p>'
+        help += \
+            '<p>' + \
+            MessageBoxes.translate(
+                u'<b>"All"</b> [Ctrl+A] - Selects all features listed.<br>'
+                '<b>"None"</b> [Ctrl+Shift+A] - Clears feature selection from'
+                ' the list.<br>'
+                '<i>Individual features can be selected by clicking on them and'
+                ' combinations of using the shift and ctrl keys.</i><br>'
+                '<b>"Query"</b> [F3] - Enters the query by example form.<br>'
+                '<b>"Copy"</b> [Ctrl+Shift+C] - Copies the selected features to'
+                ' the clipboard.<br>'
+                '[Ctrl+C] <i>copies only the current cell.</i><br>'
+                '[Ctrl+Alt+C] <i>copies only the current feature.</i><br>'
+                '<b>"Map"</b> - Displays the selected features on the QGIS map'
+                ' and zooms into them.'
+            ) + '</p>'
+        help += \
+            '<p>' + \
+            MessageBoxes.translate(
+                u'The current vector layer name is displayed at the top'
+                ' left.<br>'
+                'Select your required layer relation from the list on the top'
+                ' right.<br>'
+                '<b>"Mine"</b> - Mine for the data related to the selected'
+                ' features. You can keep selecting features and relations to'
+                ' mine deeper.<br>'
+                '<b>"Return"</b> - Returns to your previous mine level, or'
+                ' exist if already returned to the start.'
+            ) + '</p>'
+        help += \
+            '<p>' + \
+            MessageBoxes.translate(
+                '<b>"Help"</b> - Display this guide.<br>'
+                '<b>"About"</b> - Display information about this plugin.<br>'
+                '<b>"Close"</b> - Exit the mining.'
+            ) + '</p>'
+        MessageBoxes.messageBox(
+            self,
+            MessageBoxes.INFORMATION,
+            f'{Utilities.getApptitle(self)} : Help',
+            help)
+    # /help
 
     # Action to display help about dialog
     def aboutApp(self):
@@ -708,13 +782,13 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
             env += f'<i>{about}</i><br><br>'
         env += f'{generalLicense}<br>'
         icon = Utilities.getPixmap(os.path.join('images', 'icon.png'))
-        if icon:
-            icon = icon.scaledToWidth(128)
-            icon = icon.scaledToWidth(128)
+        # if icon:
+        #     icon = icon.scaledToWidth(128)
+        #     icon = icon.scaledToWidth(128)
         MessageBoxes.messageBox(
             self,
             MessageBoxes.INFORMATION,
-            f'About: {Utilities.getApptitle(self)}',
+            f'{Utilities.getApptitle(self)} : About',
             env, icon)
     # /aboutApp
 
@@ -740,6 +814,7 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
         self.ui.queryButton.clicked.disconnect(self.showQueryForm)
         self.ui.mapButton.clicked.disconnect(self.selectMap)
         self.ui.returnButton.clicked.disconnect(self.closeWindow)
+        self.ui.helpButton.clicked.disconnect(self.help)
         self.ui.aboutButton.clicked.disconnect(self.aboutApp)
         self.ui.exitButton.clicked.disconnect(self.closeAll)
 

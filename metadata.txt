@@ -28,6 +28,8 @@ repository=https://plugins.qgis.org/
 changelog=
   1.06.07
     Include SQLAlchemy version information in about dialog.
+    Add Help to main screen.
+    Fix bug when mining data from a vector layer without map features and the likely primary key field is not defined.
   1.06.06
     Added key stroke Ctrl+Shift+V in query dialog to copy current row values to query.
     Query now ignores the word "IN" from query dialog, correcting SQL error.
