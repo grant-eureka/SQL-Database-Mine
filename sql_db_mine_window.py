@@ -239,7 +239,8 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
                 # print(f'referencedLayer type {storageType}')
                 isDatabase = Utilities.isDatabase(storageType) \
                     or Utilities.isFileSource(storageType) \
-                    or storageType.lower() == "esri shapefile"
+                    or storageType.lower() == "esri shapefile" \
+                    or storageType.lower() == "gpx"
                 if isDatabase:
                     RelationItems(
                         relation.referencedLayer().name(),
@@ -258,7 +259,8 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
                 # print(f'referencingLayer type {storageType}')
                 isDatabase = Utilities.isDatabase(storageType) \
                     or Utilities.isFileSource(storageType) \
-                    or storageType.lower() == "esri shapefile"
+                    or storageType.lower() == "esri shapefile" \
+                    or storageType.lower() == "gpx"
                 if isDatabase:
                     RelationItems(
                         relation.referencingLayer().name(),
@@ -276,7 +278,8 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
             storageType = join.joinLayer().storageType()
             isDatabase = Utilities.isDatabase(storageType) \
                 or Utilities.isFileSource(storageType) \
-                or storageType.lower() == "esri shapefile"
+                or storageType.lower() == "esri shapefile" \
+                or storageType.lower() == "gpx"
             if isDatabase:
                 RelationItems(
                     self.activeMapLayer.name(),
@@ -292,7 +295,8 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
                 storageType = joinLayer.storageType()
                 isDatabase = Utilities.isDatabase(storageType) \
                     or Utilities.isFileSource(storageType) \
-                    or storageType.lower() == "esri shapefile"
+                    or storageType.lower() == "esri shapefile" \
+                    or storageType.lower() == "gpx"
                 if isDatabase:
                     joins = joinLayer.vectorJoins()
                     for join in joins:
@@ -355,6 +359,14 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
         fields = referenceLayer.fields()
         keyField = self.activeLayer.fields().field(relation.primaryField)
 
+        # find reference layer
+        layers = QgsProject.instance().mapLayersByName(referenceLayer.name())
+        minedLayer = None
+        if len(layers) > 0:
+            minedLayer = layers[0]
+        else:
+            minedLayer = None
+
         # create temporary memory layer to store related data for
         #  attribute table
         mineLayerName = \
@@ -382,7 +394,9 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
         mineLayer.startEditing()
         isDatabase = Utilities.isDatabase(storageType)
         isFileSource = Utilities.isFileSource(storageType)
-        isEsriShapefile = storageType.lower() == "esri shapefile"
+        isEsriShapefile = \
+            storageType.lower() == "esri shapefile" \
+            or storageType.lower() == "gpx"
         if isDatabase:
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             # query database to get related data
@@ -410,7 +424,7 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
                 querySchema, queryTable, queryKeyField, queryKeys,
                 mineData)
             QApplication.restoreOverrideCursor()
-        elif isFileSource or isEsriShapefile:
+        elif (isFileSource or isEsriShapefile) and minedLayer is not None:
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             # get selected key field values
             queryKeys = Utilities.queryKeysOrList(
@@ -420,19 +434,24 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
                 relation.refField)
 
             request = QgsFeatureRequest().setFilterExpression(f'{queryKeys}')
-            selectedFeats = layer.getFeatures(request)
+            selectedFeats = minedLayer.getFeatures(request)
             for result in selectedFeats:
                 mineFeature = QgsFeature()
                 mineFeature.setAttributes(list(result))
                 mineData.addFeatures([mineFeature])
             QApplication.restoreOverrideCursor()
         else:
-            msg = MessageBoxes.translate("Source type not supported yet:")
+            if minedLayer is None:
+                msg = MessageBoxes.translate(
+                    "Relation reference layer not found:")
+            else:
+                msg = MessageBoxes.translate(
+                    "Source type not supported yet:")
             MessageBoxes.messageBox(
                 self,
                 MessageBoxes.WARNING,
                 APP_NAME,
-                f'{msg} {storageType}')
+                f'{msg} {storageType}\n{referenceLayer.name()}')
 
         mineLayer.commitChanges()
         self.showAttributeTable(mineLayer)
@@ -496,8 +515,43 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
                     attributes.append(attribute)
                     features.append(feature)
             selection = features
-        except ():
+        except (RuntimeError):
             selection = self.activeLayer.selectedFeatures()
+        return selection
+
+    # make selection of current row
+    def getCurrentRow(self, layer):
+        if layer == self.activeLayer:
+            selection = self.getCopyRow()
+        else:
+            selection = []
+        if len(selection) == 0:
+            selection = layer.getFeatures()
+            try:
+                self.selectionModel = self.ui.tableView.selectionModel()
+                index = self.selectionModel.currentIndex()
+                id = self.tableFilterModel.rowToId(index)
+                features = []
+                if id < 0:
+                    if layer.featureCount() > 0:
+                        feature = next(layer.getFeatures())
+                        attributes = []
+                        attribute = feature.attributes()
+                        attributes.append(attribute)
+                        features.append(feature)
+                    else:
+                        return self.activeLayer.selectedFeatures()
+                else:
+                    for feature in selection:
+                        fid = feature.id()
+                        if fid == id:
+                            attributes = []
+                            attribute = feature.attributes()
+                            attributes.append(attribute)
+                            features.append(feature)
+                selection = features
+            except (RuntimeError, StopIteration):
+                return self.activeLayer.selectedFeatures()
         return selection
 
     # Action to copy selected features from attribute table into clipboard
@@ -561,21 +615,32 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
         if not self.activeMapLayer.isSpatial():
             return
         try:
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             self.iface.setActiveLayer(self.activeMapLayer)
             QgsProject.instance().layerTreeRoot().findLayer(
                 self.activeMapLayer.id()).setItemVisibilityChecked(True)
-            self.activeMapLayer.removeSelection()
             selection = self.activeLayer.selectedFeatures()
             fields = self.activeMapLayer.fields()
             pks = self.activeMapLayer.primaryKeyAttributes()
             keyName = Utilities.findPrimaryKey(fields, pks)
-            for feature in selection:
-                id = feature[keyName]
-                # print(f'\t{keyName}={id}')
-                self.activeMapLayer.select(id)
+            if pks:
+                selectid = []
+                for feature in selection:
+                    selectid.append(feature[keyName])
+                self.activeMapLayer.selectByIds(
+                    selectid, behavior=Qgis.SelectBehavior.SetSelection)
+            else:
+                self.activeMapLayer.removeSelection()
+                for feature in selection:
+                    id = feature[keyName]
+                    self.activeMapLayer.selectByExpression(
+                        f'"{keyName}"={id}',
+                        behavior=Qgis.SelectBehavior.AddToSelection)
+
             # if self.activeMapLayer.name() != self.activeLayerName:
             #     self.iface.mapCanvas().zoomToSelected(self.activeMapLayer)
             self.iface.mapCanvas().zoomToSelected(self.activeMapLayer)
+            QApplication.restoreOverrideCursor()
         except () as err:
             msg = MessageBoxes.translate("Error viewing map features:")
             MessageBoxes.messageBox(

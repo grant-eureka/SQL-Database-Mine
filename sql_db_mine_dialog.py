@@ -306,7 +306,7 @@ class SQLDBMineDialog(QDialog):
 
     # Action to copy current feature details to query form
     def copyQuery(self):
-        selection = self.parent.getCopyRow()
+        selection = self.parent.getCurrentRow(self.layer)
         for feature in selection:
             for textField in self.textFields:
                 fieldName = textField.objectName()
