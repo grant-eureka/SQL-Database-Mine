@@ -29,7 +29,8 @@ changelog=
   1.06.07
     Include SQLAlchemy version information in about dialog.
     Add Help to main screen.
-    Allow mining data from vector layers that are not from a database source, i.e. ESRI Shapefile or GPX file.
+    Allow mining data from vector layers that are not from a database source, i.e. ESRI Shapefiles and GPX files.
+    Now use all visible features in the active vector layer when none are selected.  Limited to the first 1,000 records found.
     Fix bug when mining data from a vector layer without map features and the likely primary key field is not defined.
     Fix bug when mapping selected data from from a vector layer that is not from a database source, i.e. ESRI Shapefile or GPX file.
   1.06.06

@@ -141,7 +141,10 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
         self.ui.mapButton.setToolTip(
             MessageBoxes.translate("Map selected features"))
         self.ui.mapButton.clicked.connect(self.selectMap)
-        if self.activeMapLayer.isSpatial():
+        fields = self.activeMapLayer.fields()
+        pks = self.activeMapLayer.primaryKeyAttributes()
+        keyName = Utilities.findPrimaryKey(fields, pks)
+        if self.activeMapLayer.isSpatial() and keyName:
             self.ui.mapButton.setIcon(QIcon(self.iconSelectMap))
             self.ui.mapButton.setEnabled(True)
         else:
@@ -619,10 +622,13 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
             self.iface.setActiveLayer(self.activeMapLayer)
             QgsProject.instance().layerTreeRoot().findLayer(
                 self.activeMapLayer.id()).setItemVisibilityChecked(True)
+
             selection = self.activeLayer.selectedFeatures()
             fields = self.activeMapLayer.fields()
             pks = self.activeMapLayer.primaryKeyAttributes()
             keyName = Utilities.findPrimaryKey(fields, pks)
+            if keyName is None:
+                return
             if pks:
                 selectid = []
                 for feature in selection:

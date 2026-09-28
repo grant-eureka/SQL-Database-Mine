@@ -28,6 +28,7 @@ DATABASES = ["mysql", "mariadb",
 FILESOURCES = ["sqlite", "gpkg",
                "csv"]
 MINE_LAYER_PREFIX = 'db_mine_'
+MAX_ROWS = 1000
 STYLESHEET = \
     "QToolButton {" \
     " background-color: #eff0f1; color: black; margin: 1px;" \
@@ -345,6 +346,10 @@ class Utilities():
     def stylesheet():
         return STYLESHEET
     # /stylesheet
+
+    def maxRows():
+        return MAX_ROWS
+    # /maxRows
 
     def getAppname(parent):
         if isinstance(parent, QMainWindow):
@@ -809,20 +814,18 @@ class Utilities():
         :returns: Name of field assumed to be the feature ID or primary key.
         :rtype: str
         """
-        primaryKey = None
         if pks:
-            primaryKey = fields.field(pks[0]).name()
-        else:
-            i = fields.lookupField('OGR_FID')
-            if i < 0:
-                i = fields.lookupField('ctid')
-            if i < 0:
-                i = fields.lookupField('oid')
-            if i < 0:
-                i = fields.lookupField('id')
-            if i >= 0:
-                primaryKey = fields.at(i).name()
-            else:
+            return fields.field(pks[0]).name()
+        i = fields.lookupField('OGR_FID')
+        if i < 0:
+            i = fields.lookupField('ctid')
+        if i < 0:
+            i = fields.lookupField('oid')
+        if i < 0:
+            i = fields.lookupField('id')
+        if i >= 0:
+            return fields.at(i).name()
+        """
                 pk = Utilities.findFirst(
                     fields,
                     lambda field: field.typeName().lower().startswith('int'))
@@ -851,9 +854,19 @@ class Utilities():
                         fields,
                         lambda field: field.name().lower().endswith('code')
                     )
-                if pk:
-                    primaryKey = pk.name()
-        return primaryKey
+        """
+        pk = fields[0]
+        if pk:
+            primaryKey = pk.name()
+            if primaryKey.lower().endswith('id') or \
+               primaryKey.lower().endswith('index') or \
+               primaryKey.lower().endswith('no') or \
+               primaryKey.lower().endswith('num') or \
+               primaryKey.lower().endswith('code'):
+                return primaryKey
+            if pk.typeName().lower().startswith('int'):
+                return primaryKey
+        return None
     # /findPrimaryKey
 
     def querySelectionFeatureIDs(selection):

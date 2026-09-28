@@ -7,10 +7,11 @@ import os
 from .sql_db_mine_window import SQLDBMineWindow
 from .sql_db_mine_utilities import (
     APP_NAME, MINE_LAYER_PREFIX, MessageBoxes, Utilities)
+from qgis.utils import Qgis
 from qgis.core import (
-    QgsProject, QgsProviderRegistry, QgsFeature)
-from qgis.core import (
-    QgsMapLayer, QgsVectorLayer)
+    QgsProject, QgsProviderRegistry,
+    QgsFeature, QgsFeatureRequest, QgsSimplifyMethod,
+    QgsMapLayer, QgsVectorLayer, QgsCoordinateTransform)
 from qgis.PyQt.QtCore import (
     Qt, QObject)
 from qgis.PyQt.QtGui import (
@@ -168,19 +169,93 @@ class SQLDBMine(QObject):
                     "Vector layers only are supported.\n"
                     "Select active vector layer."))
             return
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        storageType = activeLayer.storageType()
         selection = activeLayer.selectedFeatures()
         selectedFeatureCount = activeLayer.selectedFeatureCount()
-#        print(f'Features selected: {n}')
         if selectedFeatureCount == 0:
+            if activeLayer.isSpatial():
+                # no features selected, so select all visible features
+                scale = self.iface.mapCanvas().scale()
+                if activeLayer.isInScaleRange(scale) or \
+                   not activeLayer.hasScaleBasedVisibility():
+                    canvasRect = self.iface.mapCanvas().extent()
+                    mapCrs = QgsProject.instance().crs()
+                    # print(f"mapCrs: {mapCrs}\n\t"
+                    #       f"isGeographic={mapCrs.isGeographic()}")
+                    layerCrs = activeLayer.crs()
+                    # print(f"layerCrs: {layerCrs}\n\t"
+                    #       f"isGeographic={layerCrs.isGeographic()}")
+                    xform = QgsCoordinateTransform(
+                        mapCrs, layerCrs, QgsProject.instance())
+                    layerRect = xform.transformBoundingBox(canvasRect)
+                    if layerCrs.isGeographic():
+                        xMin = layerRect.xMinimum()
+                        xMax = layerRect.xMaximum()
+                        if xMin < 0 and xMax > 0:
+                            layerRect.setXMaximum(xMin + 360)
+                    # print(f"canvasRect={canvasRect}")
+                    # print(f"layerRect={layerRect}")
+                    simplifyMethod = QgsSimplifyMethod()
+                    simplifyMethod.setForceLocalOptimization(False)
+                    simplifyMethod.setMethodType(
+                        QgsSimplifyMethod.MethodType.NoSimplification)
+                    featureRequest = QgsFeatureRequest()
+                    featureRequest.setFilterRect(layerRect)
+                    featureRequest.setLimit(Utilities.maxRows())
+                    featureRequest.setSimplifyMethod(simplifyMethod)
+                    selection = activeLayer.getFeatures(featureRequest)
+                    selectedFeatureCount = sum(1 for _ in selection)
+                    selection = activeLayer.getFeatures(featureRequest)
+                if selectedFeatureCount > 0:
+                    if selectedFeatureCount < Utilities.maxRows():
+                        msg = MessageBoxes.translate(
+                            "No features selected in active vector layer."
+                            "\n\nShowing all visible features.")
+                    else:
+                        msg = MessageBoxes.translate(
+                            "No features selected in active vector layer."
+                            f"\n\nShowing first {Utilities.maxRows()}"
+                            " visible features.")
+            else:
+                simplifyMethod = QgsSimplifyMethod()
+                simplifyMethod.setForceLocalOptimization(False)
+                simplifyMethod.setMethodType(
+                    QgsSimplifyMethod.MethodType.NoSimplification)
+                featureRequest = QgsFeatureRequest()
+                featureRequest.setLimit(Utilities.maxRows())
+                featureRequest.setSimplifyMethod(simplifyMethod)
+                selection = activeLayer.getFeatures(featureRequest)
+                selectedFeatureCount = sum(1 for _ in selection)
+                selection = activeLayer.getFeatures(featureRequest)
+                if selectedFeatureCount > 0:
+                    if selectedFeatureCount < Utilities.maxRows():
+                        msg = MessageBoxes.translate(
+                            "No features selected in active vector layer."
+                            "\n\nShowing all features.")
+                    else:
+                        msg = MessageBoxes.translate(
+                            "No features selected in active vector layer."
+                            f"\n\nShowing first {Utilities.maxRows()}"
+                            " features.")
+            if selectedFeatureCount == 0:
+                msg = MessageBoxes.translate(
+                    "No features selected in active vector layer.")
+                if Utilities.isDatabase(storageType):
+                    msg += "\n\n" + MessageBoxes.translate(
+                        "Query Feature Form is available to select features.")
             MessageBoxes.messageBox(
                 self.parent,
                 MessageBoxes.INFORMATION,
                 APP_NAME,
-                MessageBoxes.translate(
-                    "No features selected in active vector layer.\n"
-                    "Query Feature Form available to select features."))
-            # return
+                msg)
+        QApplication.restoreOverrideCursor()
+        self.readSelectedFeatures(activeLayer, selection, selectedFeatureCount)
+    # /readSelected
 
+    def readSelectedFeatures(self, activeLayer,
+                             selection, selectedFeatureCount):
+        # read selected features from layer
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         # set unique process call ID
         self.cid = self.cid + 1
@@ -209,8 +284,6 @@ class SQLDBMine(QObject):
             isMineLayer = layer.name() == mineLayerName \
                 and layer.dataProvider().name() == 'memory'
             if isMineLayer:
-                # print(f'found old {mineLayerName} : '
-                #       f'{layer.dataProvider().name()}')
                 QgsProject.instance().removeMapLayer(layer.id())
         mineLayer = QgsVectorLayer(
             path='None',
@@ -226,9 +299,6 @@ class SQLDBMine(QObject):
         # Read selected feature attributes from non-database layer
         # and insert into new memory vector layer
         if not Utilities.isDatabase(storageType):
-            selection = activeLayer.selectedFeatures()
-            selectedFeatureCount = activeLayer.selectedFeatureCount()
-            # print(f'Features selected: {selectedFeatureCount}')
             mineLayer.startEditing()
             for feature in selection:
                 mineFeature = QgsFeature()
@@ -261,7 +331,7 @@ class SQLDBMine(QObject):
 
         QApplication.restoreOverrideCursor()
         self.showAttributeTable(mineLayer)
-    # /readSelected
+    # /readSelectedFeatures
 
     def showAttributeTable(self, mineLayer):
         """showAttributeTable
