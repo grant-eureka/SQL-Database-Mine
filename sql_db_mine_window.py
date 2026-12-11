@@ -229,8 +229,12 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
         for relationName in relationNames:
             relation = QgsProject.instance().relationManager().relation(
                 relationName)
-            kField = next(iter(relation.fieldPairs().keys()))
-            vField = next(iter(relation.fieldPairs().values()))
+            iterRel = iter(relation.fieldPairs().keys())
+            kField1 = next(iterRel)
+            kField2 = next(iterRel, None)
+            iterRel = iter(relation.fieldPairs().values())
+            vField1 = next(iterRel)
+            vField2 = next(iterRel, None)
             if self.activeLayerName == relation.referencedLayer().name():
                 # print(f'{relation.name()} * referencedLayer'
                 #       f'\n\treferencedLayer={relation.referencedLayer().name()}'
@@ -247,9 +251,9 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
                 if isDatabase:
                     RelationItems(
                         relation.referencedLayer().name(),
-                        vField,
+                        vField1, vField2,
                         relation.referencingLayer().name(),
-                        kField,
+                        kField1, kField2,
                         self.ui.relationsList)
             elif self.activeLayerName == relation.referencingLayer().name():
                 # print(f'{relation.name()} * referencingLayer'
@@ -267,9 +271,9 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
                 if isDatabase:
                     RelationItems(
                         relation.referencingLayer().name(),
-                        kField,
+                        kField1, kField2,
                         relation.referencedLayer().name(),
-                        vField,
+                        vField1, vField2,
                         self.ui.relationsList)
 
         #   Get joins for layer
@@ -286,9 +290,9 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
             if isDatabase:
                 RelationItems(
                     self.activeMapLayer.name(),
-                    join.targetFieldName(),
+                    join.targetFieldName(), None,
                     join.joinLayer().name(),
-                    join.joinFieldName(),
+                    join.joinFieldName(), None,
                     self.ui.relationsList)
 
         #   Get joins referencing layer
@@ -313,9 +317,9 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
                             #       f'({join.joinFieldName()})')
                             RelationItems(
                                 self.activeMapLayer.name(),
-                                join.targetFieldName(),
+                                join.targetFieldName(), None,
                                 joinLayer.name(),
-                                join.joinFieldName(),
+                                join.joinFieldName(), None,
                                 self.ui.relationsList)
         self.ui.relationsList.sortItems()
     # /getRelations
@@ -360,7 +364,11 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
             layers,
             lambda layer: layer.name() == relation.refLayer)
         fields = referenceLayer.fields()
-        keyField = self.activeLayer.fields().field(relation.primaryField)
+        keyField1 = self.activeLayer.fields().field(relation.primaryField1)
+        if relation.primaryField2 is None:
+            keyField2 = None
+        else:
+            keyField2 = self.activeLayer.fields().field(relation.primaryField2)
 
         # find reference layer
         layers = QgsProject.instance().mapLayersByName(referenceLayer.name())
@@ -418,24 +426,37 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
             # get query build information
             querySchema = sourceConfig.get("databasename")
             queryTable = sourceConfig.get("tablename")
-            queryKeyField = relation.refField
+            queryKeyField1 = relation.refField1
+            queryKeyField2 = relation.refField2
             queryKeys = Utilities.queryKeysList(
-                selection, relation.primaryField)
+                selection, relation.primaryField1, relation.primaryField2)
 
             mineData = Utilities.readDatabaseByKeys(
                 self, sourceConfig, fields,
-                querySchema, queryTable, queryKeyField, queryKeys,
+                querySchema, queryTable,
+                queryKeyField1, queryKeyField2, queryKeys,
                 mineData)
             QApplication.restoreOverrideCursor()
         elif (isFileSource or isEsriShapefile) and minedLayer is not None:
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             # get selected key field values
-            queryKeys = Utilities.queryKeysOrList(
-                selection,
-                relation.primaryField,
-                keyField.typeName().lower(),
-                relation.refField)
+            if relation.primaryField2 is None:
+                queryKeys = Utilities.queryKeysOrList(
+                    selection,
+                    relation.primaryField1,
+                    Utilities.lowerCase(keyField1.typeName()),
+                    relation.refField1)
+            else:
+                queryKeys = Utilities.queryKeysOrList(
+                    selection,
+                    relation.primaryField1,
+                    Utilities.lowerCase(keyField1.typeName()),
+                    relation.refField1,
+                    relation.primaryField2,
+                    Utilities.lowerCase(keyField2.typeName()),
+                    relation.refField2)
 
+            # print(f'{minedLayer.name()}: {queryKeys}')
             request = QgsFeatureRequest().setFilterExpression(f'{queryKeys}')
             selectedFeats = minedLayer.getFeatures(request)
             for result in selectedFeats:
@@ -487,6 +508,8 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
 
     # Action to copy selected cell from attribute table into clipboard
     def copyCell(self):
+        if self.selectionModel is None:
+            return False
         try:
             index = self.selectionModel.currentIndex()
             row = index.row()
@@ -500,7 +523,7 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
                 APP_NAME,
                 msg)
             return True
-        except ():
+        except (RuntimeError):
             return False
 
     # make table selection of current row

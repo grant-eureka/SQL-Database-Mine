@@ -102,7 +102,8 @@ class SQLDBMineDialog(QDialog):
         self.textFields = []
         i = 0
         for field in self.fields:
-            # print(f"{field.displayName()} {field.typeName().lower()}")
+            # print(f"{field.displayName()} "
+            #       f"{Utilities.lowerCase(field.typeName())}")
             textField = QLineEdit()
             textField.setObjectName(field.name())
             textField.setReadOnly(False)
@@ -113,7 +114,7 @@ class SQLDBMineDialog(QDialog):
             textField.setSizePolicy(sizePolicyExpanding)
             textField.setClearButtonEnabled(True)
             textField.setStyleSheet(u"color: black; background-color: white; ")
-            fieldType = field.typeName().lower()
+            fieldType = Utilities.lowerCase(field.typeName())
             match fieldType:
                 case "string":
                     tip = "Query string value"
@@ -355,7 +356,7 @@ class SQLDBMineDialog(QDialog):
                      'LIKE', 'ILIKE', 'STARTSWITH', 'ENDSWITH', 'CONTAINS']
         if text.upper()[0:3] == 'IS ':
             text = text[3:]
-        stripText = text.upper().strip()
+        stripText = Utilities.upperCase(text).strip()
         if stripText == "NULL" or stripText == "NONE":
             conditions.append(f"{fieldName} IS NULL")
         elif stripText == "NOT NULL" or stripText == "NOT NONE":
@@ -370,7 +371,7 @@ class SQLDBMineDialog(QDialog):
                     text = text[0:text.find('(')] + " " + \
                         text[text.find('('):]
             con = text.split()
-            first = con[0].upper()
+            first = Utilities.upperCase(con[0])
             if first == "BETWEEN":
                 con = text.split()
                 for i, item in enumerate(con):
@@ -415,7 +416,7 @@ class SQLDBMineDialog(QDialog):
                 for f in self.fields:
                     if f.name() == fieldName:
                         field = f
-                fieldType = field.typeName().lower()
+                fieldType = Utilities.lowerCase(field.typeName())
                 if field:
                     self.buildQueryCondition(
                         conditions, text, fieldName, fieldType)

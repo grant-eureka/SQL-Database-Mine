@@ -314,19 +314,19 @@ class SQLDBMine(QObject):
             querySchema = sourceConfig.get("databasename")
             queryTable = sourceConfig.get("tablename")
             pks = activeLayer.primaryKeyAttributes()
-            queryKeyField = Utilities.findPrimaryKey(fields, pks)
+            queryKeyField1 = Utilities.findPrimaryKey(fields, pks)
             if activeLayer.isSpatial():
                 queryKeys = Utilities.querySelectionFeatureIDs(selection)
             else:
-                queryKeys = Utilities.queryKeysList(selection, queryKeyField)
+                queryKeys = Utilities.queryKeysList(selection, queryKeyField1)
 
             mineLayer.startEditing()
             mineData = Utilities.readDatabaseByKeys(
                 self,
                 sourceConfig,
                 fields,
-                querySchema, queryTable, queryKeyField, queryKeys,
-                mineData)
+                querySchema, queryTable, queryKeyField1, None,
+                queryKeys, mineData)
             mineLayer.commitChanges()
 
         QApplication.restoreOverrideCursor()

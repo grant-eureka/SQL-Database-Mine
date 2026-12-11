@@ -2,7 +2,7 @@
 
 [general]
 name=SQL Database Mine
-version=1.06.07
+version=1.07.00
 qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
 supportsQt6=True
@@ -26,6 +26,8 @@ tracker=https://github.com/grant-eureka/SQL-Database-Mine
 repository=https://plugins.qgis.org/
 
 changelog=
+  1.07.00
+    New feature to allow for composite keys.
   1.06.07
     Include SQLAlchemy version information in about dialog.
     Add Help to main screen.
