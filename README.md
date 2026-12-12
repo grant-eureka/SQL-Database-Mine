@@ -7,7 +7,7 @@
     <br/>
     Designed as a plugin for QGIS version 3.40+ and is QGIS4 ready but yet to be tested.  Works with QGIS 3.44 and Qt6.<br/>
     Python 3.11+<br/>
-    Requires Python module "sqlalchemy".  This should be installed from your operating system distribution.<br/>
+    Requires Python module "SQLAlchemy".  This should be installed from your operating system distribution.<br/>
     All other required Python modules should already be installed for QGIS to be working database layers.<br/>
     Supports Qt5 & Qt6<br/>
     <br/>

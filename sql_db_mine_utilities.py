@@ -28,6 +28,7 @@ DATABASES = ["mysql", "mariadb",
 FILESOURCES = ["sqlite", "gpkg",
                "csv"]
 MINE_LAYER_PREFIX = 'db_mine_'
+MAX_ROWS = 1000
 STYLESHEET = \
     "QToolButton {" \
     " background-color: #eff0f1; color: black; margin: 1px;" \
@@ -82,7 +83,7 @@ try:
     from sqlalchemy.orm import Session
     from sqlalchemy import (
         create_engine, select,
-        MetaData, Table, Column,
+        MetaData, Table, Column, tuple_, or_, and_,
         String,
         DateTime, Date, Time,
         Integer, Double, Float)
@@ -161,7 +162,7 @@ class SourceConfig():
 
     # set a key value
     def setKey(self, key, value):
-        k = key.lower()
+        k = Utilities.lowerCase(key)
         if k.endswith('type'):
             tp = ('databasetype', value)
             self.sourceConfig.__setitem__(*tp)
@@ -230,12 +231,15 @@ class RelationItems(QListWidgetItem):
     """Extension of QListWidgetItem to contain relationship definitions.
     """
 
-    def __init__(self, primaryLayer, primaryField, refLayer, refField, list):
+    def __init__(self, primaryLayer, primaryField1, primaryField2,
+                 refLayer, refField1, refField2, list):
         super(RelationItems, self).__init__(list)
         self.primaryLayer = primaryLayer
-        self.primaryField = primaryField
+        self.primaryField1 = primaryField1
+        self.primaryField2 = primaryField2
         self.refLayer = refLayer
-        self.refField = refField
+        self.refField1 = refField1
+        self.refField2 = refField2
         super().setText(self.text())
         # print(f'RelationItems = {self.text()}')
     # /__init__
@@ -248,20 +252,31 @@ class RelationItems(QListWidgetItem):
         return self.primaryLayer
     # /primaryLayer
 
-    def primaryField(self):
-        return self.primaryField
-    # /primaryField
+    def primaryField1(self):
+        return self.primaryField1
+    # /primaryField1
+
+    def primaryField2(self):
+        return self.primaryField2
+    # /primaryField2
 
     def refLayer(self):
         return self.refLayer
     # /refLayer
 
-    def refField(self):
-        return self.refField
-    # /refField
+    def refField1(self):
+        return self.refField1
+    # /refField1
+
+    def refField2(self):
+        return self.refField2
+    # /refField2
 
     def text(self):
-        return f'({self.primaryField}) > {self.refLayer}({self.refField})'
+        if self.primaryField2 is None:
+            return f'({self.primaryField1}) > {self.refLayer}({self.refField1})'
+        return f'({self.primaryField1},{self.primaryField2}) > ' \
+               f'{self.refLayer}({self.refField1},{self.refField2})'
     # /text
 # /RelationItems
 
@@ -345,6 +360,10 @@ class Utilities():
     def stylesheet():
         return STYLESHEET
     # /stylesheet
+
+    def maxRows():
+        return MAX_ROWS
+    # /maxRows
 
     def getAppname(parent):
         if isinstance(parent, QMainWindow):
@@ -509,12 +528,12 @@ class Utilities():
     # /findFirst
 
     def stripDelimiters(text):
-        """Strip enclosing brackets and delimiters from string
+        """Strip enclosing brackets and delimiters from string.
         :param text: Original string that may be be delimited.
         :type text: str
 
         :returns: String with outside brackets and quotes removed.
-        :rtype: Boolean
+        :rtype: str
         """
         t = text
         if len(t) > 1:
@@ -523,6 +542,32 @@ class Utilities():
             t = t.lstrip('"\'').rstrip('"\'')
         return t
     # /stripDelimiters
+
+    def lowerCase(text):
+        """Convert string to lower case.
+        :param text: Original string
+        :type text: str
+
+        :returns: String converted to to lower case
+        :rtype: str
+        """
+        if text is None:
+            return None
+        return text.lower()
+    # /lowerCase
+
+    def upperCase(text):
+        """Convert string to upper case.
+        :param text: Original string
+        :type text: str
+
+        :returns: String converted to to upper case
+        :rtype: str
+        """
+        if text is None:
+            return None
+        return text.upper()
+    # /upperCase
 
     def getAlchemyVersion():
         """Get version of sqlalchemy installed
@@ -680,7 +725,7 @@ class Utilities():
             sourceConfig.setKey('port', urlParts.port)
         else:
             sourceConfig.setKey(
-                'port', Utilities.defaultPort(storageType.lower()))
+                'port', Utilities.defaultPort(Utilities.lowerCase(storageType)))
         components = path.split(',')
         for component in components:
             if component.find('=') > 0:
@@ -754,7 +799,7 @@ class Utilities():
             indx = fields.indexOf(name)
             if fields.fieldOrigin(indx) == fields.OriginProvider:
                 # print(f'Field: {field}')
-                fieldType = field.typeName().lower()
+                fieldType = Utilities.lowerCase(field.typeName())
                 isNumber = fieldType == 'real' \
                     or fieldType == 'double' \
                     or fieldType.startswith('float')
@@ -809,58 +854,59 @@ class Utilities():
         :returns: Name of field assumed to be the feature ID or primary key.
         :rtype: str
         """
-        primaryKey = None
         if pks:
-            primaryKey = fields.field(pks[0]).name()
-        else:
-            i = fields.lookupField('OGR_FID')
-            if i < 0:
-                i = fields.lookupField('ctid')
-            if i < 0:
-                i = fields.lookupField('oid')
-            if i < 0:
-                i = fields.lookupField('id')
-            if i >= 0:
-                primaryKey = fields.at(i).name()
-            else:
+            return fields.field(pks[0]).name()
+        i = fields.lookupField('OGR_FID')
+        if i < 0:
+            i = fields.lookupField('ctid')
+        if i < 0:
+            i = fields.lookupField('oid')
+        if i < 0:
+            i = fields.lookupField('id')
+        if i >= 0:
+            return fields.at(i).name()
+        """
                 pk = Utilities.findFirst(
                     fields,
                     lambda field: field.typeName().lower().startswith('int'))
                 if not pk:
                     pk = Utilities.findFirst(
                         fields,
-                        lambda field: any(field.name().lower().endswith('id'),
-                                          field.name().lower().endswith('index')
-                                          ))
+                        lambda field: field.name().lower().endswith('id')
+                    )
                 if not pk:
                     pk = Utilities.findFirst(
                         fields,
-                        lambda field: any(field.name().lower().endswith('no'),
-                                          field.name().lower().endswith('num')
-                                          ))
-                if pk:
-                    primaryKey = pk.name()
-                """
-                for field in fields:
-                    if not primaryKey \
-                       and field.typeName().lower().startswith('int'):
-                        primaryKey = field.name()
-                if not primaryKey:
-                    for field in fields:
-                        isIndex = field.name().lower().endswith('id') \
-                            or field.name().lower().endswith('index')
-                        isprimaryKey = not primaryKey and isIndex
-                        if isprimaryKey:
-                            primaryKey = field.name()
-                if not primaryKey:
-                    for field in fields:
-                        isIndex = field.name().lower().endswith('no') \
-                            or field.name().lower().endswith('num')
-                        isprimaryKey = not primaryKey and isIndex
-                        if isprimaryKey:
-                            primaryKey = field.name()
-                """
-        return primaryKey
+                        lambda field: field.name().lower().endswith('index')
+                    )
+                if not pk:
+                    pk = Utilities.findFirst(
+                        fields,
+                        lambda field: field.name().lower().endswith('no')
+                    )
+                if not pk:
+                    pk = Utilities.findFirst(
+                        fields,
+                        lambda field: field.name().lower().endswith('num')
+                    )
+                if not pk:
+                    pk = Utilities.findFirst(
+                        fields,
+                        lambda field: field.name().lower().endswith('code')
+                    )
+        """
+        pk = fields[0]
+        if pk:
+            primaryKey = pk.name()
+            if primaryKey.lower().endswith('id') or \
+               primaryKey.lower().endswith('index') or \
+               primaryKey.lower().endswith('no') or \
+               primaryKey.lower().endswith('num') or \
+               primaryKey.lower().endswith('code'):
+                return primaryKey
+            if pk.typeName().lower().startswith('int'):
+                return primaryKey
+        return None
     # /findPrimaryKey
 
     def querySelectionFeatureIDs(selection):
@@ -878,91 +924,112 @@ class Utilities():
         return queryKeys
     # /querySelectionFeatureIDs
 
-    def queryKeysList(selection, keyName):
+    def queryKeysList(selection, keyName1, keyName2=None):
         """Get list of key values from a layer selection for a SQL where clause.
         :param selection: List of selected features from a layer.
         :type selection: QgsFeatureList
 
-        :param keyName: Name of attribute key field from a layer.
-        :type keyName: str
+        :param keyName1: Name of attribute key field from a layer.
+        :type keyName1: str
+
+        :param keyName2: Name of second attribute key field from a layer
+                         for a composite key.
+        :type keyName2: str
 
         :returns: list of key values.
         :rtype: str[]
         """
         queryKeys = []
         for feature in selection:
-            id = feature[keyName]
-            queryKeys.append(id)
+            id1 = feature[keyName1]
+            if keyName2 is None:
+                queryKeys.append(id1)
+            else:
+                id2 = feature[keyName2]
+                queryKeys.append(tuple([id1, id2]))
         return queryKeys
     # /queryKeysList
 
-    def queryKeysOrList(selection, keyName, fieldType, refField):
+    def queryKeysOrList(selection, keyName1, fieldType1, refField1,
+                        keyName2=None, fieldType2=None, refField2=None):
         """Get list of key values from a layer selection for a layer filter.
         :param selection: List of selected features from a layer.
         :type selection: QgsFeatureList
 
-        :param keyName: Name of attribute key field from a layer.
-        :type keyName: str
+        :param keyName1: Name of attribute key field from a layer.
+        :type keyName1: str
 
-        :param fieldType: Key field type name (integer and string supported).
-        :type fieldType: str
+        :param fieldType1: Key field type name (integer and string supported).
+        :type fieldType1: str
 
-        :param keyName: Name of key field from a referenced layer.
-        :type keyName: str
+        :param refField1: Name of key field from a referenced layer.
+        :type refField1: str
 
-        :returns: List of <key name> "OR" <key values>
+        :param keyName2: Name of composite attribute key field from a layer.
+        :type keyName2: str
+
+        :param fieldType2: Composite key field type name
+         (integer and string supported).
+        :type fieldType2: str
+
+        :param refField2: Name of composite key field from a referenced layer.
+        :type refField2: str
+
+        :returns: List of "OR" <key name> = <key values>
         :rtype: str
         """
         queryKeys = None
         for feature in selection:
-            id = feature[keyName]
-            if fieldType == 'string':
+            id1 = feature[keyName1]
+            if keyName2 is None:
+                if fieldType1 == 'string':
+                    query = f"{refField1}='{id1}'"
+                else:
+                    query = f"{refField1}={id1}"
                 if not queryKeys:
-                    queryKeys = f"{refField}='{id}'"
-                elif Utilities.isDistinctKey(queryKeys, f"'{id}'", '='):
-                    queryKeys = f"{queryKeys} OR {refField}='{id}'"
+                    queryKeys = query
+                elif Utilities.isDistinctKey(queryKeys, query):
+                    queryKeys += f" OR {query}"
             else:
+                id2 = feature[keyName2]
+                if fieldType1 == 'string':
+                    query = f"({refField1}='{id1}'"
+                else:
+                    query = f"({refField1}={id1}"
+                if fieldType2 == 'string':
+                    query += f" AND {refField2}='{id2}')"
+                else:
+                    query += f" AND {refField2}={id2})"
                 if not queryKeys:
-                    queryKeys = f'{refField}={id}'
-                elif Utilities.isDistinctKey(queryKeys, f'{id}', '='):
-                    queryKeys = f'{queryKeys} OR {refField}={id}'
+                    queryKeys = query
+                elif Utilities.isDistinctKey(queryKeys, query):
+                    queryKeys += f" OR {query}"
         return queryKeys
     # /queryKeysOrList
 
-    def isDistinctKey(queryKeys, id, delimiter):
-        """Test if an id is not found in queryKeys
-        :param queryKeys: Data source database type.
-        :type queryKeys: str
+    def isDistinctKey(query, condition):
+        """Test if a condition is already found in a query.
+        :param query: Query condition made up of multiple 'OR' conditions.
+        :type query: str
 
-        :param id: Feature ID.
-        :type id: str
+        :param condition: Query condition to test for.
+        :type condition: str
 
-        :param delimiter: List delimiter string (e.g. "," or "=").
-        :type delimiter: str
-
-        :returns: True if id is not found in queryKeys.
+        :returns: True if query condition is not found in query.
         :rtype: Boolean
         """
-        # print(f'isDistinctKey {queryKeys}; {id}; {delimiter}')
-        if not queryKeys:
-            return True
-        if queryKeys == id:
+        # print(f'isDistinctKey {query}: {condition}')
+        if not query or not condition:
             return False
-        keys = delimiter + queryKeys + delimiter
-        i = keys.find(delimiter + id + delimiter)
-        if i < 0:
-            i = keys.find(delimiter + id + ' ')
+        keys = " OR " + query + " "
+        i = keys.find(" OR " + condition + " ")
         if i < 0:
             return True
-        elif i == 0:
-            return False
-        if queryKeys[i - 1] == delimiter:
-            return False
-        return True
+        return False
     # /isDistinctKey
 
     def isFeatureSelected(layer, id):
-        """Test if a given feature ID is already selected
+        """Test if a given feature ID is already selected.
         :param layer: Vector layer of feature.
         :type layer: QgsVectorLayer
 
@@ -1017,7 +1084,8 @@ class Utilities():
     # /convertFieldType
 
     def readDatabaseByKeys(parent, sourceConfig, fields,
-                           querySchema, queryTable, queryKeyField, queryKeys,
+                           querySchema, queryTable,
+                           queryKeyField1, queryKeyField2, queryKeys,
                            mineData):
         """Read data from database server.
         Selects rows where the key field matches any of the given key values.
@@ -1037,7 +1105,10 @@ class Utilities():
         :param queryTable: Table name for SQL query statement.
         :type sql: str
 
-        :param queryKeyField: Key field names for SQL query statement.
+        :param queryKeyField1: Key field name for SQL query statement.
+        :type sql: str
+
+        :param queryKeyField2: Composite key field name for SQL query statement.
         :type sql: str
 
         :param queryKeys: Key field values for SQL query statement.
@@ -1052,7 +1123,7 @@ class Utilities():
         if mineData:
             mineData.truncate()
         if queryTable is None or \
-           queryKeyField is None or queryKeys is None:
+           queryKeyField1 is None or queryKeys is None:
             return mineData
         storageType = sourceConfig.get("databasetype")
         dbURL = Utilities.getConnectionURL(parent, storageType, sourceConfig)
@@ -1068,9 +1139,27 @@ class Utilities():
         alchemyTable = TableClass(queryTable, metadata, schema=querySchema)
         for column in columns:
             alchemyTable.append_column(column)
-        keyColumn = alchemyTable.columns.get(queryKeyField)
-        stmt = select(alchemyTable).where(keyColumn.in_(queryKeys))
-        # print(stmt)
+        keyColumn1 = alchemyTable.columns.get(queryKeyField1)
+        if queryKeyField2 is None:
+            stmt = select(alchemyTable).where(keyColumn1.in_(queryKeys))
+        else:
+            keyColumn2 = alchemyTable.columns.get(queryKeyField2)
+            """
+            # SQLAlchemy statement that works for most databases,
+            #  but not SQL Server
+            stmt = \
+                select(alchemyTable) \
+                .where(tuple_(keyColumn1, keyColumn2).in_(queryKeys))
+            """
+            stmt = \
+                select(alchemyTable) \
+                .where(or_(
+                    *[
+                        and_(keyColumn1 == a, keyColumn2 == b)
+                        for a, b in queryKeys
+                    ]
+                ))
+        # print(stmt)  # debug
         queryData = session.execute(stmt)
         for row in queryData:
             # print(f'row={row}')
@@ -1078,7 +1167,7 @@ class Utilities():
             i = 0
             for f in row:
                 field = fields.field(i)
-                fieldType = field.typeName().lower()
+                fieldType = Utilities.lowerCase(field.typeName())
                 if fieldType == "datetime" or fieldType == "date" \
                    or fieldType == "time":
                     if f is None:
@@ -1233,7 +1322,7 @@ class Utilities():
             i = 0
             for f in row:
                 field = fields.field(i)
-                fieldType = field.typeName().lower()
+                fieldType = Utilities.lowerCase(field.typeName())
                 if fieldType == "datetime" or fieldType == "date" \
                    or fieldType == "time":
                     if f is None:
@@ -1430,7 +1519,7 @@ class Utilities():
             indx = fields.indexOf(name)
             if fields.fieldOrigin(indx) == fields.OriginProvider:
                 # print(f'Field: {field}\t{field.typeName()}')
-                fieldType = field.typeName().lower()
+                fieldType = Utilities.lowerCase(field.typeName())
                 if fieldType == 'datetime' or fieldType == 'timestamp':
                     columns.append(Column(name, DateTime()))
                     dict[name] = DateTime()
