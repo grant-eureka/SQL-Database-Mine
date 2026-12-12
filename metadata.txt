@@ -28,6 +28,7 @@ repository=https://plugins.qgis.org/
 changelog=
   1.07.00
     New feature to allow for composite keys.
+    Improved restoring window position when returning from mine level.
   1.06.07
     Include SQLAlchemy version information in about dialog.
     Add Help to main screen.

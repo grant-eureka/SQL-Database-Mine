@@ -20,9 +20,9 @@ from qgis.core import (
     QgsVectorLayer, QgsVectorLayerCache,
     QgsFeature, QgsFeatureRequest)
 from qgis.gui import (
-    QgsAttributeTableModel, QgsAttributeTableFilterModel)
+    QgsAttributeTableModel, QgsAttributeTableFilterModel,)
 from qgis.PyQt.QtCore import (
-    Qt)
+    Qt, QTimer, QPoint)
 from qgis.PyQt.QtGui import (
     QIcon)
 from qgis.PyQt.QtWidgets import (
@@ -196,8 +196,8 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
         self.ui.statusbar.addWidget(self.statuslabel)
         self.updateStatus()
 
-        self.savePos = pos
         self.saveGeometry = geometry
+        self.savePos = pos
         QApplication.restoreOverrideCursor()
         self.setVisible(True)
     # /init
@@ -327,6 +327,8 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
     def readRelated(self):
         # test for valid user selection
         # print('\nLOOKUP RELATED!')
+        self.saveGeometry = self.geometry()
+        self.savePos = self.pos()
         if len(self.ui.relationsList) == 0:
             msg = MessageBoxes.translate("No relations defined for")
             MessageBoxes.messageBox(
@@ -484,17 +486,35 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
     # Override setVisible function to restore window geometry and position
     def setVisible(self, visible):
         if visible:
-            super().setVisible(visible)
-            # print(f'saveGeometry={self.saveGeometry}')
-            if self.savePos:
-                self.move(self.savePos)
-            if self.saveGeometry:
-                self.setGeometry(self.saveGeometry)
+            QTimer.singleShot(50, self.moveWindow)
+            super().setVisible(True)
         else:
-            self.savePos = self.pos()
             self.saveGeometry = self.geometry()
-            super().setVisible(visible)
+            if self.pos().isNull():
+                if self.saveGeometry:
+                    self.savePos = QPoint(
+                        self.saveGeometry.x(), self.saveGeometry.y())
+            else:
+                self.savePos = self.pos()
+            super().setVisible(False)
     # /setVisible
+
+    def moveWindow(self):
+        # print(f'saveGeometry={self.saveGeometry}')
+        # print(f'savePos={self.savePos}')
+        if self.saveGeometry:
+            self.setGeometry(self.saveGeometry)
+        if self.savePos:
+            self.move(self.savePos)
+        else:
+            if self.saveGeometry:
+                origin = QPoint(
+                    self.saveGeometry.x(),
+                    self.saveGeometryself.saveGeometry.y())
+            else:
+                origin = QPoint(0, 0)
+            self.move(origin)
+    # /moveWindow
 
     # Action to select all features from attribute table
     def selectAll(self):
@@ -718,10 +738,10 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
 
         :param mineLayer: Active layer to start from.
         """
+        self.setVisible(False)
         self.mineLayer = mineLayer
         # self.iface.showAttributeTable(self.mineLayer)
         self.window = SQLDBMineWindow(self, self.iface, self.mineLayer)
-        self.setVisible(False)
         self.window.init(
             self.cid, self.level + 1, self.pos(), self.frameGeometry())
 
