@@ -6,7 +6,7 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>1000</width>
+    <width>1100</width>
     <height>600</height>
    </rect>
   </property>
@@ -18,7 +18,7 @@
   </property>
   <property name="baseSize">
    <size>
-    <width>1000</width>
+    <width>1100</width>
     <height>600</height>
    </size>
   </property>
@@ -38,7 +38,7 @@
    </property>
    <property name="baseSize">
     <size>
-     <width>1000</width>
+     <width>1100</width>
      <height>600</height>
     </size>
    </property>
@@ -77,7 +77,7 @@
       </property>
       <property name="baseSize">
        <size>
-        <width>1000</width>
+        <width>1100</width>
         <height>600</height>
        </size>
       </property>
@@ -119,7 +119,7 @@
          </property>
          <property name="minimumSize">
           <size>
-           <width>400</width>
+           <width>470</width>
            <height>112</height>
           </size>
          </property>
@@ -131,7 +131,7 @@
          </property>
          <property name="baseSize">
           <size>
-           <width>1000</width>
+           <width>1100</width>
            <height>120</height>
           </size>
          </property>
@@ -176,7 +176,7 @@
             </property>
             <property name="minimumSize">
              <size>
-              <width>415</width>
+              <width>470</width>
               <height>110</height>
              </size>
             </property>
@@ -194,7 +194,7 @@
             </property>
             <property name="baseSize">
              <size>
-              <width>415</width>
+              <width>470</width>
               <height>120</height>
              </size>
             </property>
@@ -227,7 +227,7 @@
               <widget class="QLineEdit" name="layerField">
                <property name="minimumSize">
                 <size>
-                 <width>320</width>
+                 <width>375</width>
                  <height>34</height>
                 </size>
                </property>
@@ -283,7 +283,7 @@
                </property>
                <property name="minimumSize">
                 <size>
-                 <width>415</width>
+                 <width>470</width>
                  <height>55</height>
                 </size>
                </property>
@@ -503,7 +503,7 @@
                <widget class="QToolButton" name="aboutButton">
                 <property name="geometry">
                  <rect>
-                  <x>295</x>
+                  <x>350</x>
                   <y>0</y>
                   <width>55</width>
                   <height>55</height>
@@ -542,7 +542,7 @@
                <widget class="QToolButton" name="exitButton">
                 <property name="geometry">
                  <rect>
-                  <x>360</x>
+                  <x>415</x>
                   <y>0</y>
                   <width>55</width>
                   <height>55</height>
@@ -567,6 +567,45 @@
                 </property>
                 <property name="text">
                  <string>Close</string>
+                </property>
+                <property name="iconSize">
+                 <size>
+                  <width>32</width>
+                  <height>32</height>
+                 </size>
+                </property>
+                <property name="toolButtonStyle">
+                 <enum>Qt::ToolButtonStyle::ToolButtonTextUnderIcon</enum>
+                </property>
+               </widget>
+               <widget class="QToolButton" name="helpButton">
+                <property name="geometry">
+                 <rect>
+                  <x>295</x>
+                  <y>0</y>
+                  <width>55</width>
+                  <height>55</height>
+                 </rect>
+                </property>
+                <property name="baseSize">
+                 <size>
+                  <width>0</width>
+                  <height>0</height>
+                 </size>
+                </property>
+                <property name="font">
+                 <font>
+                  <pointsize>9</pointsize>
+                 </font>
+                </property>
+                <property name="focusPolicy">
+                 <enum>Qt::FocusPolicy::ClickFocus</enum>
+                </property>
+                <property name="toolTip">
+                 <string/>
+                </property>
+                <property name="text">
+                 <string>Help</string>
                 </property>
                 <property name="iconSize">
                  <size>
@@ -881,7 +920,7 @@
          </property>
          <property name="baseSize">
           <size>
-           <width>990</width>
+           <width>1090</width>
            <height>480</height>
           </size>
          </property>
@@ -921,7 +960,7 @@
     <rect>
      <x>0</x>
      <y>0</y>
-     <width>1000</width>
+     <width>1100</width>
      <height>30</height>
     </rect>
    </property>
