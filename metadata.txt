@@ -2,7 +2,7 @@
 
 [general]
 name=SQL Database Mine
-version=1.07.00
+version=1.07.01
 qgisMinimumVersion=3.40
 qgisMaximumVersion=4.99
 supportsQt6=True
@@ -27,7 +27,7 @@ repository=https://plugins.qgis.org/
 
 changelog=
   1.07.01
-    Fixed editing type in saving screen geometry.
+    Fixed editing typo in saving screen geometry.
   1.07.00
     New feature to allow for composite keys.
     Improved restoring window position when returning from mine level.
