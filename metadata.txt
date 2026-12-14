@@ -26,6 +26,8 @@ tracker=https://github.com/grant-eureka/SQL-Database-Mine
 repository=https://plugins.qgis.org/
 
 changelog=
+  1.07.01
+    Fixed editing type in saving screen geometry.
   1.07.00
     New feature to allow for composite keys.
     Improved restoring window position when returning from mine level.

@@ -510,7 +510,7 @@ class SQLDBMineWindow(QMainWindow, Ui_MainWindow):
             if self.saveGeometry:
                 origin = QPoint(
                     self.saveGeometry.x(),
-                    self.saveGeometryself.saveGeometry.y())
+                    self.saveGeometry.y())
             else:
                 origin = QPoint(0, 0)
             self.move(origin)
